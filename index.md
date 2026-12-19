@@ -109,3 +109,19 @@ Each is listed here when it is added.
   as samples of 25; the second finds that 516 almonds weighing 3.8 grams
   are stored as 3.8000000000000003, which flips the sign of the book’s
   difference in proportions.
+- *Estimation, Confidence Intervals, and Bootstrapping*
+  (“confidence-intervals”). Chapter 8: confidence intervals from the
+  normal and t distributions, and bootstrap intervals by **infer**’s
+  percentile and standard error methods. The first topic draws 100
+  samples from a bowl of 5,000 almonds and finds that 95 of their 95%
+  intervals capture the population mean; the second bootstraps the
+  Mythbusters yawning experiment and finds an interval that includes
+  zero.
+- *Hypothesis Testing* (“hypothesis-testing”). Chapter 9: permutation
+  tests with **infer**, $`p`$-values, significance levels, and Type I
+  and Type II errors. One topic finds that metal’s 3.4-point edge in
+  Spotify popularity rates is significant at α = 0.1, though repeated
+  copies of songs on compilation albums pull it down; the other runs the
+  action-versus-romance IMDb test (p = 0.004, which does not reject at α
+  = 0.001), then examines the full `movies` population and finds a real
+  difference that the test missed: a Type II error.

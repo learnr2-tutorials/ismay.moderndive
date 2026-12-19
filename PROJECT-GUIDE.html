@@ -101,15 +101,15 @@
 <li>
 <strong>Patterns the reference tutorial set.</strong> Load the tidyverse, never single tidyverse packages, plus the chapter’s data packages. Plot captions name the original source, “via the <strong>nycflights23</strong> package” (the Bureau of Transportation Statistics for <code>flights</code>), and state any rows a plot leaves out. Spell it “canceled”. At most one help-page exercise per tutorial, and only where the page teaches something the book does not; write it with the package name (<code><a href="https://moderndive.github.io/nycflights23/reference/airports.html" class="external-link">?nycflights23::airports</a></code>), so it works without the package loaded. The book’s other datasets go into knowledge drops.</li>
 <li>
-<strong>A data frame the book builds</strong> (such as <code>UN_data_ch5</code>) is built in a data chunk of its own, refined while it is the last chunk, then left alone: “Delete the line that prints it, so that the chunk only creates it. Start a new chunk that …”. The setup chunk builds the same object under the same name.</li>
+<strong>A data frame the book builds</strong> (such as <code>UN_data_ch5</code>) is built in a data chunk of its own, refined while it is the last chunk, then left alone: “Delete the line that prints it, so that the chunk only creates it. Start a new chunk that …”. The setup chunk may build the same object under the same name, unless an exercise shows the object before it is built, as in <code>confidence-intervals</code>, where the student first prints the package’s <code>almonds_sample_100</code> and then overwrites it.</li>
 <li>
-<strong>Coefficients are rounded</strong>, as the style rules’ table asks for their standard errors: usually <code>lm(...) |&gt; coef() |&gt; round(3)</code>, with the rounding stated in the prompt. (<code>simple-linear-regression</code> still shows unrounded coefficients: <em>not yet done</em>.)</li>
+<strong>Coefficients are rounded</strong>, as the style rules’ table asks for their standard errors: usually <code>lm(...) |&gt; coef() |&gt; round(3)</code>, with the rounding stated in the prompt.</li>
 <li>
 <strong>Models are one pipe</strong>, such as <code>lm(...) |&gt; get_regression_points()</code>, not saved to an intermediate name. Use <code>drop_na()</code> where the book uses <code><a href="https://rdrr.io/r/stats/na.fail.html" class="external-link">na.omit()</a></code>.</li>
 <li>
 <strong><code>almonds_bowl</code> weights are not exact tenths.</strong> The help page says weights are to the nearest tenth of a gram, but some are stored as, say, 3.8000000000000003, so <code>weight &gt; 3.8</code> counts 516 almonds of exactly 3.8 grams. <code>sampling</code> makes this its discovery. Any later comparison of <code>weight</code> with a threshold rounds first: <code>round(weight, 1) &gt; 3.8</code>. The book does not, so its difference in proportions in Chapter 7 has the wrong sign.</li>
 <li>
-<strong>Simulations</strong> set the book’s seed (<code>set.seed(76)</code> in Chapter 7), and the prompt gives it. Several sample sizes go in one pipe: <code>c(25, 50, 100) |&gt; map(\(size) ...) |&gt; list_rbind()</code>.</li>
+<strong>Simulations</strong> set the seed the book shows for that simulation, so our numbers match the book’s (76 in Chapter 7; 202 and 20 in Chapter 8), or the chapter’s global seed where it shows none. The prompt gives the seed. Use the book’s functions (<code>rep_slice_sample()</code>, <code>rep_sample_n()</code>, the <strong>infer</strong> verbs). Several sample sizes go in one pipe: <code>c(25, 50, 100) |&gt; map(\(size) ...) |&gt; list_rbind()</code>.</li>
 <li>
 <strong>Plots before Chapter 2.</strong> The guide ends every topic with a plot, so Chapter 1’s tutorial has plots, though the book teaches <strong>ggplot2</strong> in Chapter 2. The AI writes the code, so students need not know <strong>ggplot2</strong> yet.</li>
 <li>
@@ -132,6 +132,10 @@
 <strong><code>glimpse(flights)</code> shows 19 columns</strong> in <code>getting-started</code>, against the style rules’ limit of about 15. The book’s Chapter 1 is built around that exact output, and it is 21 lines.</li>
 <li>
 <strong>Two datasets and two finished plots in a topic</strong> in <code>data-visualization</code> (guide §4, which pictures one working chunk ending in one plot per topic). Chapter 2 teaches five named graphs on four datasets, so each topic polishes one plot, keeps it, and starts a new chunk for the next. The finished page has four plots.</li>
+<li>
+<strong>Our own alt text for a book figure</strong> (guide §6, <em>Alt text</em>) when the book’s describes something the image does not show, as for <code>fig-infer-workflow-ci</code>, whose alt text names a <code>get_ci</code> step that is not in the picture.</li>
+<li>
+<strong><code>almonds_sample_100</code> holds 95 different almonds, not 100.</strong> Five IDs appear twice, so it was drawn with replacement. <code>confidence-intervals</code> has students find this.</li>
 <li>
 <strong>A book figure’s file may shorten the book’s label</strong> (guide §7, <em>The book’s figures</em>), when the full label would take a package path over 100 bytes: <code>fig-causal-graph.png</code> for <code>fig-moderndive-figure-causal-graph</code>. It keeps the <code>fig-</code> prefix that <code>inst/COPYRIGHTS</code> covers.</li>
 </ul></div>

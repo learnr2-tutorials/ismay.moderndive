@@ -45,6 +45,14 @@ using AI, and submit evidence of each step.
   variation, standard error, the Central Limit Theorem, difference in
   sample proportions, floating-point weights
 
+- **Estimation, Confidence Intervals, and Bootstrapping**
+  (confidence-intervals): Chapter 8 — point and interval estimates, the
+  normal and t distributions, what 95\\
+
+- **Hypothesis Testing** (hypothesis-testing): Chapter 9 — null and
+  alternative hypotheses, permutation tests with infer, p-values,
+  significance levels, Welch's t-test, Type I and Type II errors
+
 ## Running Tutorials
 
 To run a tutorial, use:
