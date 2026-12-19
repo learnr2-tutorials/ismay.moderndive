@@ -1,0 +1,1121 @@
+---
+title: "Multiple Regression"
+subtitle: "Parallel slopes and interactions: fertility falls more slowly with life expectancy in high-income countries, and the slope of income on credit card debt flips sign once credit limit is held fixed."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 6
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(moderndive)
+library(ISLR2)
+knitr::opts_chunk$set(out.width = "90%")
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 6: Multiple Regression](https://moderndive.com/v2/06-multiple-regression.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You will learn how to fit a multiple regression model with one numerical and one categorical explanatory variable, how a parallel slopes model differs from an interaction model, and how to interpret a partial slope, which can have the opposite sign of the slope in a simple regression.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `multiple-regression`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Multiple Regression"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named multiple-regression. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Multiple Regression\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+In this tutorial, we introduce multiple linear regression, the direct extension to simple linear regression when more than one explanatory variable is taken into account to explain changes in the outcome variable.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads the **[tidyverse](https://www.tidyverse.org/)**, **[moderndive](https://moderndive.github.io/moderndive/)**, and **[ISLR2](https://cran.r-project.org/package=ISLR2)**, with `#| message: false` so the startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads the tidyverse, moderndive, and ISLR2, with #| message: false so the startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(moderndive)
+library(ISLR2)
+```
+
+###
+
+**moderndive** is the book's own package, with its datasets and its helper functions for regression. **ISLR2** holds the datasets of [*An Introduction to Statistical Learning*](https://www.statlearning.com/) by Gareth James, Daniela Witten, Trevor Hastie, and Robert Tibshirani, and this chapter is the first in the book to use it.
+
+## One numerical and one categorical explanatory variable
+
+The UN member states data frame is included in the **moderndive** package. We now want to study how fertility rate changes due to changes in life expectancy and different income levels, using *multiple regression*.
+
+### Exercise 1
+
+Add a chunk that prints `un_member_states_2024`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-1
+#| echo: false
+learnr2::question(
+  "Add a chunk that prints un_member_states_2024. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-1-answer
+#| echo: true
+un_member_states_2024
+```
+
+###
+
+There is one row for each of the 193 UN member states and 39 columns, from capital cities to Olympic medals. The year in a column's name is the year of its data, so `life_expectancy_2022` and `fertility_rate_2022` describe 2022, and `income_group_2024`, the World Bank's income group, describes 2024.
+
+### Exercise 2
+
+Replace the code in that chunk so that it shows the countries that are missing a value for `life_expectancy_2022`, `fertility_rate_2022`, or `income_group_2024`, with just those three columns and `country`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows the countries that are missing a value for life_expectancy_2022, fertility_rate_2022, or income_group_2024, with just those three columns and country. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-2-answer
+#| echo: true
+un_member_states_2024 |>
+  select(country, life_expectancy_2022, fertility_rate_2022, income_group_2024) |>
+  filter(if_any(everything(), is.na))
+```
+
+###
+
+Eleven countries are missing at least one value. Among them is China, home to more than 1.4 billion people, which has no life expectancy, so every model in this topic describes 182 countries, not 193.
+
+### Exercise 3
+
+Replace the code in that chunk so that it creates `UN_data_ch6` from `un_member_states_2024`. Keep the same four columns, drop every country with a missing value, and rename `life_expectancy_2022` to `life_exp`, `fertility_rate_2022` to `fert_rate`, and `income_group_2024` to `income`. Print `UN_data_ch6`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it creates UN_data_ch6 from un_member_states_2024. Keep the same four columns, drop every country with a missing value, and rename life_expectancy_2022 to life_exp, fertility_rate_2022 to fert_rate, and income_group_2024 to income. Print UN_data_ch6. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-3-answer
+#| echo: true
+UN_data_ch6 <- un_member_states_2024 |>
+  select(country, life_exp = life_expectancy_2022,
+         fert_rate = fertility_rate_2022, income = income_group_2024) |>
+  drop_na()
+
+UN_data_ch6
+```
+
+Every model in this topic uses `UN_data_ch6`. If yours has a different number of rows or different columns, replace your code with ours.
+
+###
+
+Life expectancy, `life_exp`, is an estimate of how many years, on average, a person in a given country is expected to live. Fertility rate, `fert_rate`, is the average number of live births per woman of childbearing age in a country.
+
+### Exercise 4
+
+Replace the line that prints `UN_data_ch6` with summary statistics for `life_exp`, `fert_rate`, and `income`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-4
+#| echo: false
+learnr2::question(
+  "Replace the line that prints UN_data_ch6 with summary statistics for life_exp, fert_rate, and income. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-4-answer
+#| echo: true
+UN_data_ch6 <- un_member_states_2024 |>
+  select(country, life_exp = life_expectancy_2022,
+         fert_rate = fertility_rate_2022, income = income_group_2024) |>
+  drop_na()
+
+UN_data_ch6 |>
+  select(life_exp, fert_rate, income) |>
+  tidy_summary()
+```
+
+###
+
+The first quartile of `life_exp`, `Q1`, is 69.4: the life expectancy of 25% of the UN member states is less than 69.4 years. In R, categorical variables are called factors and the categories are factor levels, and `income` is a factor whose four levels already run in order, from `Low income`, with 25 states, to `High income`, with 56.
+
+### Exercise 5
+
+Start a new chunk that calculates the correlation between `fert_rate` and `life_exp`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-5
+#| echo: false
+learnr2::question(
+  "Start a new chunk that calculates the correlation between fert_rate and life_exp. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-5-answer
+#| echo: true
+UN_data_ch6 |>
+  get_correlation(fert_rate ~ life_exp)
+```
+
+###
+
+Correlation coefficients only exist between numerical variables, so `income` has none. A correlation of -0.815 is a strong negative relationship: in countries where people live longer, women have fewer children.
+
+### Exercise 6
+
+Replace the code in that chunk with a scatterplot of `fert_rate` against `life_exp`, with the points colored by `income`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a scatterplot of fert_rate against life_exp, with the points colored by income. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-6-answer
+#| echo: true
+#| fig-alt: "Scatterplot of fert_rate against life_exp for 182 countries, colored by income in four groups. The points fall from the upper left to the lower right, with low-income countries mostly at the upper left and high-income countries clustered at the lower right."
+UN_data_ch6 |>
+  ggplot(aes(x = life_exp, y = fert_rate, color = income)) +
+  geom_point()
+```
+
+###
+
+Observe that high-income countries have, in general, high life expectancy and low fertility rates. Income group and life expectancy travel together, so a model of fertility rate has to sort out how much each one matters.
+
+### Exercise 7
+
+Replace the code in that chunk so that it fits a linear model of `fert_rate` with `income` as the only explanatory variable, and shows its coefficients, rounded to three decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits a linear model of fert_rate with income as the only explanatory variable, and shows its coefficients, rounded to three decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-7-answer
+#| echo: true
+lm(fert_rate ~ income, data = UN_data_ch6) |>
+  coef() |>
+  round(3)
+```
+
+###
+
+The model represents the categories using *dummy variables* and drops the first one, so `Low income` is the "baseline" group, and the intercept, 4.280, is its average fertility rate. The other coefficients are *offsets* from the baseline: the average fertility rate for `Upper middle income` member states is 4.280 + (-2.247) = 2.033.
+
+### Exercise 8
+
+Replace the model in that chunk with one that uses `life_exp`, `income`, and their interaction. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-8
+#| echo: false
+learnr2::question(
+  "Replace the model in that chunk with one that uses life_exp, income, and their interaction. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-8-answer
+#| echo: true
+lm(fert_rate ~ life_exp * income, data = UN_data_ch6) |>
+  coef() |>
+  round(3)
+```
+
+###
+
+For `Low income` countries, every additional year of life expectancy reduces the average fertility rate by 0.118 units, while for `High income` countries the slope is -0.118 + 0.072 = -0.046. When the associated effect of one variable *depends on the value of another variable* we say that there is an *interaction effect*.
+
+### Exercise 9
+
+Replace the model in that chunk with one that uses `life_exp` and `income` but no interaction. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-9
+#| echo: false
+learnr2::question(
+  "Replace the model in that chunk with one that uses life_exp and income but no interaction. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-9-answer
+#| echo: true
+lm(fert_rate ~ life_exp + income, data = UN_data_ch6) |>
+  coef() |>
+  round(3)
+```
+
+###
+
+Assuming that this model is correct, for any UN member state, every additional year of life expectancy reduces the average fertility rate by 0.101 units, regardless of the income level of the member state. The dummy variables now only affect the intercept, which is 10.768 for `Low income` member states and 10.768 + (-1.067) = 9.701 for `High income` member states.
+
+### Exercise 10
+
+Replace the code in that chunk so that it fits the interaction model again and shows each country's observed fertility rate, fitted value, and residual, identified by `country`. Keep only the five countries with the largest residuals, positive or negative. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits the interaction model again and shows each country's observed fertility rate, fitted value, and residual, identified by country. Keep only the five countries with the largest residuals, positive or negative. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-10-answer
+#| echo: true
+lm(fert_rate ~ life_exp * income, data = UN_data_ch6) |>
+  get_regression_points(ID = "country") |>
+  slice_max(abs(residual), n = 5)
+```
+
+###
+
+The fitted value, `fert_rate_hat`, is the estimated value of the response determined by the regression line, and the residual is the difference between the observed and fitted values, $y - \widehat{y}$. Niger, with the highest fertility rate in the data, sits 1.80 births per woman above its line, while North Korea sits 1.62 below the `Low income` line.
+
+### Exercise 11
+
+Replace the code in that chunk with the scatterplot of `fert_rate` against `life_exp`, colored by `income`, and add one regression line for each income group, all with the same slope. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with the scatterplot of fert_rate against life_exp, colored by income, and add one regression line for each income group, all with the same slope. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-11-answer
+#| echo: true
+#| fig-alt: "Scatterplot of fert_rate against life_exp colored by income, with four parallel regression lines, one for each income group. All four lines slope down, and the low-income line sits highest."
+UN_data_ch6 |>
+  ggplot(aes(x = life_exp, y = fert_rate, color = income)) +
+  geom_point() +
+  geom_parallel_slopes(se = FALSE)
+```
+
+###
+
+Observe that the lines are now parallel: they all have the same negative slope. For any fixed level of life expectancy, the fertility rate is greater for `Low income` and `Lower middle income` countries than for `Upper middle income` and `High income` countries.
+
+### Exercise 12
+
+Replace the parallel lines with a separate regression line for each income group, each with its own slope. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-12
+#| echo: false
+learnr2::question(
+  "Replace the parallel lines with a separate regression line for each income group, each with its own slope. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-12-answer
+#| echo: true
+#| fig-alt: "Scatterplot of fert_rate against life_exp colored by income, with a separate regression line for each income group. All four lines slope down, and the high-income line is the flattest."
+UN_data_ch6 |>
+  ggplot(aes(x = life_exp, y = fert_rate, color = income)) +
+  geom_point() +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE)
+```
+
+###
+
+Looking at the scatterplot and the clusters of points, it does appear that lines with different slopes capture better the behavior of different groups of points. The lines do not appear to be parallel and the interaction model seems more appropriate.
+
+### Exercise 13
+
+Improve the plot. Add a title, axis labels with units, a legend title, a subtitle that states the main finding, and a caption that names the source of the data and says how many countries are left out. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-13
+#| echo: false
+learnr2::question(
+  "Improve the plot. Add a title, axis labels with units, a legend title, a subtitle that states the main finding, and a caption that names the source of the data and says how many countries are left out. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-13-answer
+#| echo: true
+#| fig-alt: "Scatterplot of fertility rate against life expectancy for 182 countries, colored by income group, with a separate regression line for each group. Fertility falls as life expectancy rises in every income group, least steeply in high-income countries."
+UN_data_ch6 |>
+  ggplot(aes(x = life_exp, y = fert_rate, color = income)) +
+  geom_point() +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE) +
+  theme_minimal() +
+  labs(title = "Fertility Rate and Life Expectancy in 182 Countries",
+       subtitle = "Fertility falls as life expectancy rises in every income group,\nleast steeply in high-income countries",
+       x = "Life Expectancy (years)",
+       y = "Fertility Rate (births per woman)",
+       color = "Income Group",
+       caption = "Source: World Bank and Wikipedia, via the moderndive package.\nChina and 10 other countries with missing values are left out.")
+```
+
+###
+
+The intercepts in your models, such as 11.918 for `Low income` countries, are fitted fertility rates at a life expectancy of zero. Since life expectancy is greater than zero for all countries, the intercept has no practical interpretation and we only need it to produce the most appropriate line.
+
+### Exercise 14
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Model fertility rate with life expectancy and income
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: one-numerical-and-one-categorical-explanatory-variable-14
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Model fertility rate with life expectancy and income In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+3c7e9a1 (HEAD -> main, origin/main) Model fertility rate with life expectancy and income
+b82d4f0 Initial commit
+```
+
+###
+
+When two models visibly fit the data about equally well, prefer the simpler one, since fewer moving parts means fewer chances to fit noise. Here only the `High income` line is visibly flatter: its slope offset is 0.072, against 0.013 and 0.011 for the two middle-income groups.
+
+## Two numerical explanatory variables
+
+We now consider regression models with two numerical explanatory variables. We use the credit card balance (`Balance`) as the response variable, and the credit limit (`Limit`) and the income (`Income`) as the numerical explanatory variables.
+
+### Exercise 1
+
+Start a new chunk that prints `Credit`, from **ISLR2**, as a tibble. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: two-numerical-explanatory-variables-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that prints Credit, from ISLR2, as a tibble. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: two-numerical-explanatory-variables-1-answer
+#| echo: true
+Credit |>
+  as_tibble()
+```
+
+###
+
+This dataset contains simulated information for 400 customers. `Credit` is a plain data frame, which would print all 400 rows, so a tibble, which prints only the first ten, is easier to read.
+
+### Exercise 2
+
+In the R Terminal, run `?ISLR2::Credit`. Copy and paste the Format section.
+
+```{r}
+#| label: two-numerical-explanatory-variables-2
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?ISLR2::Credit. Copy and paste the Format section.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Format:
+
+     A data frame with 400 observations on a number of variables.
+
+     ‘Income’ Income in $1,000's
+
+     ‘Limit’ Credit limit
+
+     ‘Rating’ Credit rating
+
+     ‘Cards’ Number of credit cards
+
+     ‘Age’ Age in years
+
+     ‘Education’ Education in years
+
+     ‘Own’ A factor with levels ‘No’ and ‘Yes’ indicating whether the
+          individual owns a home
+
+     ‘Student’ A factor with levels ‘No’ and ‘Yes’ indicating whether
+          the individual is a student
+
+     ‘Married’ A factor with levels ‘No’ and ‘Yes’ indicating whether
+          the individual is married
+
+     ‘Region’ A factor with levels ‘East’, ‘South’, and ‘West’
+          indicating the individual's geographical location
+
+     ‘Balance’ Average credit card balance in $.
+```
+
+###
+
+The help page gives `Balance` as the "Average credit card balance in \$," the variable the book calls credit card debt. Its Source section begins "Simulated data," so the 400 customers are not real people.
+
+### Exercise 3
+
+Replace the code in that chunk so that it creates `credit_ch6` from `Credit`, as a tibble, keeping three variables and renaming them: `Balance` becomes `debt`, `Limit` becomes `credit_limit`, and `Income` becomes `income`. Print `credit_ch6`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: two-numerical-explanatory-variables-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it creates credit_ch6 from Credit, as a tibble, keeping three variables and renaming them: Balance becomes debt, Limit becomes credit_limit, and Income becomes income. Print credit_ch6. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: two-numerical-explanatory-variables-3-answer
+#| echo: true
+credit_ch6 <- Credit |>
+  as_tibble() |>
+  select(debt = Balance, credit_limit = Limit, income = Income)
+
+credit_ch6
+```
+
+Every model in this topic uses `credit_ch6`. If yours has different columns, replace your code with ours.
+
+###
+
+Note that income is in thousands of dollars while debt and credit limit are in dollars. The first card holder has an income of about \$14,900, a credit limit of \$3,606, and \$333 of debt.
+
+### Exercise 4
+
+Replace the line that prints `credit_ch6` with summary statistics for all three variables. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: two-numerical-explanatory-variables-4
+#| echo: false
+learnr2::question(
+  "Replace the line that prints credit_ch6 with summary statistics for all three variables. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: two-numerical-explanatory-variables-4-answer
+#| echo: true
+credit_ch6 <- Credit |>
+  as_tibble() |>
+  select(debt = Balance, credit_limit = Limit, income = Income)
+
+credit_ch6 |>
+  tidy_summary()
+```
+
+###
+
+The mean and median credit card `debt` are about \$520 and \$460, and 25% of card holders had debts under \$70. Note also that the third quartile of `income` is 57.5, so 75% of card holders had incomes below \$57,500.
+
+### Exercise 5
+
+Start a new chunk with a scatterplot of `debt` against `credit_limit`, with a straight regression line. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: two-numerical-explanatory-variables-5
+#| echo: false
+learnr2::question(
+  "Start a new chunk with a scatterplot of debt against credit_limit, with a straight regression line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: two-numerical-explanatory-variables-5-answer
+#| echo: true
+#| fig-alt: "Scatterplot of debt against credit_limit for 400 card holders, with a straight regression line. Debt rises steadily with credit limit, and a cluster of points sits at zero debt at the lower credit limits."
+credit_ch6 |>
+  ggplot(aes(x = credit_limit, y = debt)) +
+  geom_point() +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE)
+```
+
+###
+
+The plot shows a positive and linear association between credit limit and credit card debt: as credit limit increases so does credit card debt. Observe also that many customers have no credit card debt and there is a cluster of points at the credit card debt value of zero.
+
+### Exercise 6
+
+Replace the code in that chunk so that it counts the card holders whose `debt` is zero and those whose `debt` is not. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: two-numerical-explanatory-variables-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts the card holders whose debt is zero and those whose debt is not. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: two-numerical-explanatory-variables-6-answer
+#| echo: true
+credit_ch6 |>
+  count(debt == 0)
+```
+
+###
+
+90 of the 400 card holders, almost a quarter, carry no debt at all. Debt cannot fall below zero, but a straight line knows nothing of that floor.
+
+### Exercise 7
+
+Replace the code in that chunk with a scatterplot of `debt` against `income`, with a straight regression line. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: two-numerical-explanatory-variables-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a scatterplot of debt against income, with a straight regression line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: two-numerical-explanatory-variables-7-answer
+#| echo: true
+#| fig-alt: "Scatterplot of debt against income for 400 card holders, with a straight regression line that slopes gently upward. The points are widely scattered, and the upward trend shows mainly at incomes above 50."
+credit_ch6 |>
+  ggplot(aes(x = income, y = debt)) +
+  geom_point() +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE)
+```
+
+###
+
+The plot shows a positive and somewhat linear association between income and credit card debt, but this association seems weaker and actually appears positive only for incomes larger than \$50,000. For lower income values it is not clear there is any association at all.
+
+### Exercise 8
+
+Replace the code in that chunk so that it shows the correlation between every pair of variables in `credit_ch6`, rounded to three decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: two-numerical-explanatory-variables-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows the correlation between every pair of variables in credit_ch6, rounded to three decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: two-numerical-explanatory-variables-8-answer
+#| echo: true
+credit_ch6 |>
+  cor() |>
+  round(3)
+```
+
+###
+
+The correlation between `debt` and `credit_limit` is 0.862, a strong and positive linear relationship, while the correlation between `debt` and `income` is 0.464, positive albeit somewhat weak. Observe also that the correlation coefficient between the two explanatory variables, `credit_limit` and `income`, is 0.792.
+
+### Exercise 9
+
+Replace the code in that chunk so that it fits a linear model of `debt` with `income` as the only explanatory variable, and shows its coefficients, rounded to three decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: two-numerical-explanatory-variables-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits a linear model of debt with income as the only explanatory variable, and shows its coefficients, rounded to three decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: two-numerical-explanatory-variables-9-answer
+#| echo: true
+lm(debt ~ income, data = credit_ch6) |>
+  coef() |>
+  round(3)
+```
+
+###
+
+On its own, `income` has a positive slope, 6.048: each additional \$1,000 of income goes with \$6.05 more credit card debt, on average. The intercept, 246.515, is the fitted debt at an income of zero, though no card holder earns less than \$10,000.
+
+### Exercise 10
+
+Replace the model in that chunk with one that uses both `credit_limit` and `income`, with no interaction. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: two-numerical-explanatory-variables-10
+#| echo: false
+learnr2::question(
+  "Replace the model in that chunk with one that uses both credit_limit and income, with no interaction. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: two-numerical-explanatory-variables-10-answer
+#| echo: true
+lm(debt ~ credit_limit + income, data = credit_ch6) |>
+  coef() |>
+  round(3)
+```
+
+###
+
+Each slope in a multiple linear regression is considered a *partial slope* and represents the marginal or additional contribution of a regressor when it is added to a model that already contains other regressors. Keeping `credit_limit` fixed to some level, for a one unit increase of `income` (\$1000 in actual income), there is an associated decrease of \$7.66 in credit card debt, on average.
+
+### Exercise 11
+
+Replace the code in that chunk so that it fits the same model and shows the observed debt, fitted debt, and residual for every card holder. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: two-numerical-explanatory-variables-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits the same model and shows the observed debt, fitted debt, and residual for every card holder. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: two-numerical-explanatory-variables-11-answer
+#| echo: true
+lm(debt ~ credit_limit + income, data = credit_ch6) |>
+  get_regression_points()
+```
+
+###
+
+The fitted values for the credit card debt are computed using the equation for the regression plane, $\widehat{\text{Debt}} = -385.179 + 0.264 \cdot \text{Credit Limit} - 7.663 \cdot \text{Income}$. [An interactive 3D plot](https://moderndive.com/v2/extras/regression-plane-ISLR2.html) shows that plane cutting through the 400 points.
+
+### Exercise 12
+
+Replace the code in that chunk so that it keeps only the card holders whose fitted debt is negative, and counts how many of them have a debt of zero. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: two-numerical-explanatory-variables-12
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it keeps only the card holders whose fitted debt is negative, and counts how many of them have a debt of zero. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: two-numerical-explanatory-variables-12-answer
+#| echo: true
+lm(debt ~ credit_limit + income, data = credit_ch6) |>
+  get_regression_points() |>
+  filter(debt_hat < 0) |>
+  count(debt == 0)
+```
+
+###
+
+The model gives 60 card holders a negative fitted debt, which is impossible, and 55 of them owe nothing at all. A plane goes on forever in every direction, so where credit limits are low it cuts below the floor at zero.
+
+### Exercise 13
+
+Replace the code in that chunk with a scatterplot of `debt` against `credit_limit`, with the points colored by income group: under \$50,000, \$50,000 to \$100,000, and over \$100,000. Remember that `income` is in thousands of dollars. Add one regression line for each income group, all with the same slope. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: two-numerical-explanatory-variables-13
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a scatterplot of debt against credit_limit, with the points colored by income group: under $50,000, $50,000 to $100,000, and over $100,000. Remember that income is in thousands of dollars. Add one regression line for each income group, all with the same slope. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: two-numerical-explanatory-variables-13-answer
+#| echo: true
+#| fig-alt: "Scatterplot of debt against credit_limit colored by income_group, under 50,000, 50,000 to 100,000, and over 100,000 dollars, with three parallel regression lines. Each higher income group's line sits lower than the one before it."
+credit_ch6 |>
+  mutate(income_group = cut(income, breaks = c(0, 50, 100, Inf),
+                            labels = c("Under $50,000", "$50,000 to $100,000",
+                                       "Over $100,000"))) |>
+  ggplot(aes(x = credit_limit, y = debt, color = income_group)) +
+  geom_point() +
+  geom_parallel_slopes(se = FALSE)
+```
+
+###
+
+Each higher income group's line sits lower than the one before it: at the same credit limit, higher-income card holders carry less debt. This is the negative partial slope of `income`, -7.663, made visible, since it compares card holders with the same credit limit.
+
+### Exercise 14
+
+Improve the plot. Show both axes in dollars. Add a title, axis labels, a legend title, a subtitle that states the main finding, and a caption that names the source of the data and says that it is simulated. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: two-numerical-explanatory-variables-14
+#| echo: false
+learnr2::question(
+  "Improve the plot. Show both axes in dollars. Add a title, axis labels, a legend title, a subtitle that states the main finding, and a caption that names the source of the data and says that it is simulated. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: two-numerical-explanatory-variables-14-answer
+#| echo: true
+#| fig-alt: "Scatterplot of credit card debt against credit limit for 400 card holders, colored by income group, with three parallel regression lines. At the same credit limit, higher-income card holders carry less debt."
+credit_ch6 |>
+  mutate(income_group = cut(income, breaks = c(0, 50, 100, Inf),
+                            labels = c("Under $50,000", "$50,000 to $100,000",
+                                       "Over $100,000"))) |>
+  ggplot(aes(x = credit_limit, y = debt, color = income_group)) +
+  geom_point() +
+  geom_parallel_slopes(se = FALSE) +
+  scale_x_continuous(labels = scales::label_dollar()) +
+  scale_y_continuous(labels = scales::label_dollar()) +
+  theme_minimal() +
+  labs(title = "Credit Card Debt by Credit Limit and Income",
+       subtitle = "At the same credit limit, higher-income card holders carry less debt",
+       x = "Credit Limit",
+       y = "Credit Card Debt",
+       color = "Income",
+       caption = "Source: simulated data from the ISLR2 package")
+```
+
+###
+
+A sign flip does *not* automatically mean the partial slope is the honest one: if a higher income earns a higher credit limit, which brings more debt, then holding credit limit fixed removes part of the very effect of income. Which model to believe is a question about how the variables are related in the world, not one the data can settle on its own.
+
+## Summary
+
+This tutorial covered [Chapter 6: Multiple Regression](https://moderndive.com/v2/06-multiple-regression.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You have learned how to fit a multiple regression model with one numerical and one categorical explanatory variable, how a parallel slopes model differs from an interaction model, and how to interpret a partial slope, which can have the opposite sign of the slope in a simple regression.
+
+Much of the material developed for simple linear regression translates directly into multiple linear regression, but the interpretation of the associated effect of any one explanatory variable must be made taking into account the other explanatory variables included in the model.
+
+To turn the `Credit` regression plane around in your browser, open the book's [interactive 3D plot](https://moderndive.com/v2/extras/regression-plane-ISLR2.html). For more on multiple regression with the same `Credit` data, read Chapter 3, "Linear Regression," of [*An Introduction to Statistical Learning*](https://www.statlearning.com/), free online.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two finished plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two finished plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/multiple-regression/blob/main/analysis.qmd
+```
+
+###
+
+Adding a predictor to a regression model can never make the sum of squared residuals increase on the same data, because setting the new coefficient to zero reproduces the old fit. So a model with more predictors automatically *looks* like a better fit on the same data, even when the extra predictors are noise.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd. Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/multiple-regression/
+```
+
+###
+
+In R, the formula `y ~ x1 * x2` is shorthand for `y ~ x1 + x2 + x1:x2`, both main effects plus the interaction term `x1:x2`. R would let both `x1` and `x2` be either categorical or numerical, and we need to make sure the dataset format is appropriate for the regression we want to run.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "multiple-regression")
+```

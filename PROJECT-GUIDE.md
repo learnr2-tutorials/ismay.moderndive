@@ -64,6 +64,10 @@ Each chapter's tutorial:
   its own, refined while it is the last chunk, then left alone: "Delete the line that
   prints it, so that the chunk only creates it. Start a new chunk that …". The setup
   chunk builds the same object under the same name.
+- **Coefficients are rounded**, as the style rules' table asks for their standard
+  errors: usually `lm(...) |> coef() |> round(3)`, with the rounding stated in the
+  prompt. (`simple-linear-regression` still shows unrounded coefficients: *not yet
+  done*.)
 - **Models are one pipe**, such as `lm(...) |> get_regression_points()`, not saved to
   an intermediate name. Use `drop_na()` where the book uses `na.omit()`.
 - **Plots before Chapter 2.** The guide ends every topic with a plot, so Chapter 1's

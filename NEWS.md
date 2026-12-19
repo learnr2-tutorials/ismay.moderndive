@@ -1,5 +1,9 @@
 # ismay.moderndive (development version)
 
+* Added the tutorial for Chapter 6, *Multiple Regression* (`multiple-
+  regression`), which uses the UN member states data from **moderndive** and
+  the `Credit` data from **ISLR2**.
+
 * Added the tutorial for Chapter 4, *Data Importing and Tidy Data* (`tidy-
   data`), with the chapter's `dem_score.csv` and `dem_score.xlsx` in its
   `data/`.

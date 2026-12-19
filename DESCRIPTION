@@ -28,6 +28,7 @@ Imports:
     learnr2
 Suggests:
     fivethirtyeight,
+    ISLR2,
     knitr,
     moderndive,
     nycflights23,
