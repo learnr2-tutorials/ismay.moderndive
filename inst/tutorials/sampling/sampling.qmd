@@ -1,0 +1,1118 @@
+---
+title: "Sampling"
+subtitle: "Sampling distributions by simulation: sample proportions that cluster more tightly as samples grow, and 516 almonds that a computer counts as heavier than 3.8 grams."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 7
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(moderndive)
+knitr::opts_chunk$set(out.width = "90%")
+
+set.seed(76)
+virtual_prop_red <- c(25, 50, 100) |>
+  map(\(size) bowl |>
+        rep_slice_sample(n = size, reps = 1000) |>
+        summarize(prop_red = mean(color == "red"), n = n())) |>
+  list_rbind()
+
+set.seed(76)
+virtual_mean_weight <- c(25, 50, 100) |>
+  map(\(size) almonds_bowl |>
+        rep_slice_sample(n = size, reps = 1000) |>
+        summarize(mean_weight = mean(weight), n = n())) |>
+  list_rbind()
+
+set.seed(76)
+prop_joined <- bowl |>
+  rep_slice_sample(n = 50, reps = 1000) |>
+  summarize(prop_red = mean(color == "red")) |>
+  inner_join(almonds_bowl |>
+               rep_slice_sample(n = 60, reps = 1000) |>
+               summarize(prop_almond = mean(round(weight, 1) > 3.8)),
+             by = "replicate") |>
+  mutate(prop_diff = prop_red - prop_almond)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 7: Sampling](https://moderndive.com/v2/07-sampling.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You will learn to distinguish a population, a sample, and a sampling distribution, to simulate repeated samples from a population, to see how the sample size affects the spread of a sampling distribution, and to connect the Central Limit Theorem to the bell shape of the sampling distribution of the sample mean.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `sampling`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Sampling"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named sampling. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Sampling\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Sampling involves drawing repeated random samples from a population. The concepts behind *sampling* form the basis of inferential methods, in particular confidence intervals and hypothesis tests.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads the **[tidyverse](https://www.tidyverse.org/)** and **[moderndive](https://moderndive.github.io/moderndive/)**, with `#| message: false` so the startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads the tidyverse and moderndive, with #| message: false so the startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(moderndive)
+```
+
+###
+
+**moderndive** holds the chapter's two bowls, one of red and white balls and one of chocolate-covered almonds, as data frames, along with `rep_slice_sample()`. This function allows us to take `rep`eated (or `rep`licated) random samples of size `n`.
+
+## Sampling red balls
+
+This topic uses a bowl of red and white balls of equal size. We are interested in finding the proportion of red balls in the bowl.
+
+### Exercise 1
+
+Add a chunk that prints `bowl`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-red-balls-1
+#| echo: false
+learnr2::question(
+  "Add a chunk that prints bowl. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-red-balls-1-answer
+#| echo: true
+bowl
+```
+
+###
+
+`bowl` has 2,400 rows representing the 2,400 balls in the bowl. The first variable, `ball_ID`, is used as an *identification variable*, but none of the balls in the actual bowl are marked with numbers.
+
+### Exercise 2
+
+Replace the code in that chunk so that it counts the balls of each `color`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-red-balls-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts the balls of each color. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-red-balls-2-answer
+#| echo: true
+bowl |>
+  count(color)
+```
+
+###
+
+A *population* or *study population* is a collection of all individuals or observations of interest. Here the population is the collection of all the balls in the bowl, 900 red and 1,500 white.
+
+### Exercise 3
+
+Replace the code in that chunk so that it calculates the proportion of the balls that are red. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-red-balls-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the proportion of the balls that are red. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-red-balls-3-answer
+#| echo: true
+bowl |>
+  summarize(prop_red = mean(color == "red"))
+```
+
+###
+
+Since R treats `TRUE` like the number `1` and `FALSE` like the number `0`, the average of the `TRUE`s and `FALSE`s from `color == "red"` is precisely the proportion of red balls in the bowl. A *population parameter* (or simply a *parameter*) is a numerical summary that represents some characteristic of the population, here the population proportion $p = 0.375$.
+
+### Exercise 4
+
+`tactile_prop_red` holds the results of a sampling activity in which students drew balls from the bowl by hand. Replace the code in that chunk so that it prints `tactile_prop_red`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-red-balls-4
+#| echo: false
+learnr2::question(
+  "tactile_prop_red holds the results of a sampling activity in which students drew balls from the bowl by hand. Replace the code in that chunk so that it prints tactile_prop_red. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-red-balls-4-answer
+#| echo: true
+tactile_prop_red
+```
+
+###
+
+![](images/fig-sampling-exercise-3.png){width=60% fig-alt="Photograph of a shovel holding 50 balls scooped from the bowl, with a mix of red and white visible."}
+
+Each of 33 groups of students took one sample of 50 balls with a shovel like this one, which holds 17 red balls. A proportion of red balls from a sample is called a *sample proportion*, here 17/50 = 0.34, the same as the second group's `prop_red`.
+
+### Exercise 5
+
+Replace the code in that chunk with a histogram of `prop_red`, with bins 0.05 wide. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sampling-red-balls-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a histogram of prop_red, with bins 0.05 wide. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-red-balls-5-answer
+#| echo: true
+#| fig-alt: "Histogram of prop_red for the 33 samples. Two samples sit near 0.2, and the rest fall in bars from 0.3 to 0.45, the tallest near 0.4."
+tactile_prop_red |>
+  ggplot(aes(x = prop_red)) +
+  geom_histogram(binwidth = 0.05)
+```
+
+###
+
+Different random samples produce different sample proportions, from 0.22 to 0.46 here. This phenomenon is called *sampling variation*.
+
+### Exercise 6
+
+Replace the code in that chunk so that it calculates the mean and the standard deviation of the 33 sample proportions. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-red-balls-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the mean and the standard deviation of the 33 sample proportions. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-red-balls-6-answer
+#| echo: true
+tactile_prop_red |>
+  summarize(mean_prop = mean(prop_red),
+            sd_prop = sd(prop_red))
+```
+
+###
+
+A *sample statistic* (or simply a *statistic*) is a numerical summary computed from a sample, and we write a sample proportion as $\widehat{p}$ to tell it apart from the parameter $p$. The 33 values of $\widehat{p}$ average 0.356, a little below $p = 0.375$, with a standard deviation of 0.058.
+
+### Exercise 7
+
+Replace the code in that chunk so that it takes one random sample of 50 balls from `bowl` and calculates the proportion of them that are red. Set the seed to 76 first, so that your sample matches ours. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-red-balls-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it takes one random sample of 50 balls from bowl and calculates the proportion of them that are red. Set the seed to 76 first, so that your sample matches ours. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-red-balls-7-answer
+#| echo: true
+set.seed(76)
+bowl |>
+  rep_slice_sample(n = 50) |>
+  summarize(prop_red = mean(color == "red"))
+```
+
+###
+
+This is a *virtual* sampling activity, the computer's analog of the shovel. Based on this random sample, 24% of the virtual shovel's 50 balls were red, fewer than in all but two of the students' 33 samples.
+
+### Exercise 8
+
+Replace the code in that chunk so that it takes 1,000 random samples of 50 balls each, after setting the seed to 76, and calculates the proportion of red balls in each. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-red-balls-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it takes 1,000 random samples of 50 balls each, after setting the seed to 76, and calculates the proportion of red balls in each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-red-balls-8-answer
+#| echo: true
+set.seed(76)
+bowl |>
+  rep_slice_sample(n = 50, reps = 1000) |>
+  summarize(prop_red = mean(color == "red"))
+```
+
+###
+
+The use of simulations permits us to study not only 33 random samples but thousands, tens of thousands, or even more samples. `replicate` numbers the 1,000 samples, and the first, with a proportion of 0.24, is the sample you drew in the last exercise.
+
+### Exercise 9
+
+Replace the code in that chunk so that it goes on to calculate the mean and the standard deviation of the 1,000 sample proportions. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-red-balls-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it goes on to calculate the mean and the standard deviation of the 1,000 sample proportions. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-red-balls-9-answer
+#| echo: true
+set.seed(76)
+bowl |>
+  rep_slice_sample(n = 50, reps = 1000) |>
+  summarize(prop_red = mean(color == "red")) |>
+  summarize(mean_prop = mean(prop_red),
+            sd_prop = sd(prop_red))
+```
+
+###
+
+The standard deviation of a sampling distribution receives a special name: the *standard error*, here 0.067. The students' 33 sample proportions had a standard deviation of 0.058, so physical and virtual sampling tell a similar story.
+
+### Exercise 10
+
+Start a new chunk that creates `virtual_prop_red`: the proportion of red balls in each of 1,000 random samples of 25 balls, 1,000 samples of 50 balls, and 1,000 samples of 100 balls, with a column `n` for the sample size. Set the seed to 76 first. Then print `virtual_prop_red`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-red-balls-10
+#| echo: false
+learnr2::question(
+  "Start a new chunk that creates virtual_prop_red: the proportion of red balls in each of 1,000 random samples of 25 balls, 1,000 samples of 50 balls, and 1,000 samples of 100 balls, with a column n for the sample size. Set the seed to 76 first. Then print virtual_prop_red. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-red-balls-10-answer
+#| echo: true
+set.seed(76)
+virtual_prop_red <- c(25, 50, 100) |>
+  map(\(size) bowl |>
+        rep_slice_sample(n = size, reps = 1000) |>
+        summarize(prop_red = mean(color == "red"), n = n())) |>
+  list_rbind()
+virtual_prop_red
+```
+
+###
+
+![](images/fig-three-shovels.png){width=90% fig-alt="Photograph of three different-sized shovels for extracting samples of 25, 50, and 100 balls respectively."}
+
+Think of having three shovels of sizes 25, 50, and 100, as shown above. We build the sampling distribution using sample proportions from samples of the **same** size, which is why `virtual_prop_red` records the size of each sample in `n`.
+
+### Exercise 11
+
+Delete the line that prints `virtual_prop_red`, so that the chunk only creates it. Start a new chunk that shows, for each sample size, the mean and the standard deviation of the sample proportions, next to the standard error from the formula $\sqrt{p(1-p)/n}$, with $p = 0.375$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-red-balls-11
+#| echo: false
+learnr2::question(
+  "Delete the line that prints virtual_prop_red, so that the chunk only creates it. Start a new chunk that shows, for each sample size, the mean and the standard deviation of the sample proportions, next to the standard error from the formula sqrt(p(1 - p)/n), with p = 0.375. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-red-balls-11-answer
+#| echo: true
+virtual_prop_red |>
+  summarize(mean_prop = mean(prop_red),
+            sd_prop = sd(prop_red),
+            .by = n) |>
+  mutate(se_formula = sqrt(0.375 * (1 - 0.375) / n))
+```
+
+###
+
+The standard error is inversely proportional to the square root of the sample size: as the sample size increases, the standard error decreases. Quadrupling the sample size from 25 to 100 halved it, from 0.095 to 0.047, and the formula agrees with the simulation to within 0.003.
+
+### Exercise 12
+
+Replace the code in that chunk with histograms of the sample proportions, one panel for each sample size, with bins 0.04 wide. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sampling-red-balls-12
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with histograms of the sample proportions, one panel for each sample size, with bins 0.04 wide. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-red-balls-12-answer
+#| echo: true
+#| fig-alt: "Three histograms of prop_red, in panels for samples of 25, 50, and 100 balls. All three are bell-shaped and centered near 0.375, and the histogram narrows as the sample size grows."
+virtual_prop_red |>
+  ggplot(aes(x = prop_red)) +
+  geom_histogram(binwidth = 0.04) +
+  facet_wrap(~ n)
+```
+
+###
+
+All three histograms are centered around the same middle value, slightly below 0.4, and are somewhat bell-shaped. As the sample size increases from 25 to 50 to 100, the sample proportions do not vary as much and they seem to get closer to the middle value.
+
+### Exercise 13
+
+Improve the plot. Show the proportions as percentages, label each panel with its sample size, and draw a vertical line at the population proportion, 0.375. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sampling-red-balls-13
+#| echo: false
+learnr2::question(
+  "Improve the plot. Show the proportions as percentages, label each panel with its sample size, and draw a vertical line at the population proportion, 0.375. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-red-balls-13-answer
+#| echo: true
+#| fig-alt: "Histograms of the percentage of red balls in 1,000 samples of each size, in panels for n of 25, 50, and 100, with a red line at the population proportion of 37.5%. Samples of 100 balls vary about half as much as samples of 25."
+virtual_prop_red |>
+  ggplot(aes(x = prop_red)) +
+  geom_histogram(binwidth = 0.04) +
+  geom_vline(xintercept = 0.375, color = "red") +
+  facet_wrap(~ n, labeller = label_both) +
+  scale_x_continuous(labels = scales::label_percent()) +
+  theme_minimal() +
+  labs(title = "Red Balls in 1,000 Random Samples, by Sample Size",
+       subtitle = "Samples of 100 balls vary about half as much as samples of 25",
+       x = "Percentage of Red Balls in the Sample",
+       y = "Samples",
+       caption = "Source: simulated samples from the bowl data frame in the moderndive package.\nThe red line marks the population proportion, 37.5%.")
+```
+
+###
+
+The *sampling distribution of the sample proportion* is the distribution of sample proportions from *each possible* random sample of a given size. A histogram from a simulation of sample proportions is only a visual approximation of the sampling distribution, but 1,000 sample proportions make it a good one.
+
+### Exercise 14
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Simulate sample proportions of red balls
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: sampling-red-balls-14
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Simulate sample proportions of red balls In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+8b2f4c1 (HEAD -> main, origin/main) Simulate sample proportions of red balls
+a41c9f7 Initial commit
+```
+
+###
+
+Three different distributions are easily confused: the *data distribution*, the spread of values in one sample, the *population distribution*, the spread of values in the entire population, and the *sampling distribution*, the spread of a statistic across many possible samples of the same size. When you see a histogram, ask what one observation on it is: a single data value, or a sample statistic.
+
+## Sampling almonds
+
+We want to extend the results achieved for the sample proportion to a more general case: the *sample mean*. The population is a bowl of chocolate-covered almonds, and we are interested in the average weight in grams of *all* the almonds in the bowl.
+
+### Exercise 1
+
+Start a new chunk that prints `almonds_bowl`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-almonds-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that prints almonds_bowl. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-almonds-1-answer
+#| echo: true
+almonds_bowl
+```
+
+###
+
+The first variable `ID` represents a virtual ID number given to each almond, and the variable `weight` contains the weight in grams for each almond in the bowl. The population of interest is given by all 5,000 almonds in the bowl.
+
+### Exercise 2
+
+In the R Terminal, run `?moderndive::almonds_bowl`. Copy and paste the Format section.
+
+```{r}
+#| label: sampling-almonds-2
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?moderndive::almonds_bowl. Copy and paste the Format section.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Format:
+
+     A data frame with 5000 observations on the following 2 variables
+
+     ID Identification value for a given chocolate-covered almond
+
+     weight Weight of the chocolate-covered almond in grams (to the
+          nearest tenth)
+```
+
+###
+
+The help page says what the book does not, that each `weight` is recorded "to the nearest tenth" of a gram. A weight to the nearest tenth looks like 3.7 or 3.8, never 3.75.
+
+### Exercise 3
+
+Replace the code in that chunk so that it calculates the mean and the standard deviation of `weight`, and the number of almonds. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-almonds-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the mean and the standard deviation of weight, and the number of almonds. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-almonds-3-answer
+#| echo: true
+almonds_bowl |>
+  summarize(mean_weight = mean(weight),
+            sd_weight = sd(weight),
+            length = n())
+```
+
+###
+
+The Greek letters $\mu$ and $\sigma$ are used to represent the population mean and population standard deviation (the parameters of interest). Here $\mu = 3.64$ grams and $\sigma = 0.392$ grams.
+
+### Exercise 4
+
+Replace the code in that chunk with a histogram of `weight`, with bins 0.1 grams wide. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sampling-almonds-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a histogram of weight, with bins 0.1 grams wide. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-almonds-4-answer
+#| echo: true
+#| fig-alt: "Histogram of weight for the 5,000 almonds, from about 2.6 to 4.6 grams. The bars rise to a plateau from about 3.0 to 3.4 grams, climb to a peak at 3.8 grams, and fall away faster on the right."
+almonds_bowl |>
+  ggplot(aes(x = weight)) +
+  geom_histogram(binwidth = 0.1)
+```
+
+###
+
+The weight of almonds ranges from 2.6 to 4.6 grams and the most common weights observed are between 3.6 and 4.0 grams, but the distribution is not symmetric and does not follow any typical pattern. This is the *population distribution*, the spread of values in the entire population, which we can draw only because we know the weight of every almond in the bowl.
+
+### Exercise 5
+
+`almonds_sample` holds the weights of one random sample of 25 almonds from the bowl. Replace the code in that chunk so that it calculates their mean weight. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-almonds-5
+#| echo: false
+learnr2::question(
+  "almonds_sample holds the weights of one random sample of 25 almonds from the bowl. Replace the code in that chunk so that it calculates their mean weight. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-almonds-5-answer
+#| echo: true
+almonds_sample |>
+  summarize(sample_mean_weight = mean(weight))
+```
+
+###
+
+![](images/fig-twenty-five-almonds.png){width=50% fig-alt="Photograph of 25 almonds arranged on a scale platform for weighing."}
+
+This sample's mean weight, 3.67 grams, was not too far from the population mean weight of 3.64 grams. Another sample of 25 almonds, on the scale above, weighed 88.6 grams in all, a sample mean of $88.6/25 = 3.544$ grams.
+
+### Exercise 6
+
+Start a new chunk that creates `virtual_mean_weight`: the mean weight of the almonds in each of 1,000 random samples of 25 almonds, 1,000 samples of 50 almonds, and 1,000 samples of 100 almonds, with a column `n` for the sample size. Set the seed to 76 first. Then print `virtual_mean_weight`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-almonds-6
+#| echo: false
+learnr2::question(
+  "Start a new chunk that creates virtual_mean_weight: the mean weight of the almonds in each of 1,000 random samples of 25 almonds, 1,000 samples of 50 almonds, and 1,000 samples of 100 almonds, with a column n for the sample size. Set the seed to 76 first. Then print virtual_mean_weight. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-almonds-6-answer
+#| echo: true
+set.seed(76)
+virtual_mean_weight <- c(25, 50, 100) |>
+  map(\(size) almonds_bowl |>
+        rep_slice_sample(n = size, reps = 1000) |>
+        summarize(mean_weight = mean(weight), n = n())) |>
+  list_rbind()
+virtual_mean_weight
+```
+
+###
+
+A sample proportion of red balls was the mean of ones and zeros, so *sample proportions* are a special case of *sample means*. Each row of `virtual_mean_weight` holds one sample mean, such as 3.63 grams for the first sample of 25 almonds.
+
+### Exercise 7
+
+Delete the line that prints `virtual_mean_weight`, so that the chunk only creates it. Start a new chunk that shows, for each sample size, the mean and the standard deviation of the sample means, next to the standard error from the formula $\sigma/\sqrt{n}$, with $\sigma$ the standard deviation of `weight` in `almonds_bowl`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-almonds-7
+#| echo: false
+learnr2::question(
+  "Delete the line that prints virtual_mean_weight, so that the chunk only creates it. Start a new chunk that shows, for each sample size, the mean and the standard deviation of the sample means, next to the standard error from the formula sigma/sqrt(n), with sigma the standard deviation of weight in almonds_bowl. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-almonds-7-answer
+#| echo: true
+virtual_mean_weight |>
+  summarize(mean_of_means = mean(mean_weight),
+            sd_of_means = sd(mean_weight),
+            .by = n) |>
+  mutate(se_formula = sd(almonds_bowl$weight) / sqrt(n))
+```
+
+###
+
+For $n = 100$ the standard error was 0.040, about one-tenth of the population standard deviation, $\sigma = 0.392$, and for $n = 25$ it was 0.080, about one-fifth. As was the case for the sample proportion, the standard error is inversely proportional to the square root of the sample size.
+
+### Exercise 8
+
+Replace the code in that chunk with histograms of the sample means, one panel for each sample size, with bins 0.02 grams wide. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sampling-almonds-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with histograms of the sample means, one panel for each sample size, with bins 0.02 grams wide. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-almonds-8-answer
+#| echo: true
+#| fig-alt: "Three histograms of mean_weight, in panels for samples of 25, 50, and 100 almonds. All three are bell-shaped and centered near 3.64 grams, and the histogram narrows as the sample size grows."
+virtual_mean_weight |>
+  ggplot(aes(x = mean_weight)) +
+  geom_histogram(binwidth = 0.02) +
+  facet_wrap(~ n)
+```
+
+###
+
+The sample means are bell-shaped, although the almond weights themselves are not. That is the *Central Limit Theorem* (CLT): when the sample size, $n$, tends to infinity, the distribution of the sample mean tends to the [normal distribution](https://moderndive.com/v2/91-appendixA.html#sec-appendix-normal-curve), whatever the population distribution.
+
+### Exercise 9
+
+Replace the code in that chunk so that it counts the almonds at each `weight`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-almonds-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts the almonds at each weight. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-almonds-9-answer
+#| echo: true
+almonds_bowl |>
+  count(weight)
+```
+
+###
+
+Weights to the nearest tenth from 2.6 to 4.6 grams allow only 21 different values, yet the count finds 35. In the first ten rows alone, 2.8, 2.9, and 3 each appear twice, with 45 almonds at 2.8 grams in one row and 12 in the next.
+
+### Exercise 10
+
+Replace the code in that chunk so that it shows each distinct `weight` to 17 significant digits, with the number of almonds at that weight. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-almonds-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows each distinct weight to 17 significant digits, with the number of almonds at that weight. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-almonds-10-answer
+#| echo: true
+almonds_bowl |>
+  count(weight) |>
+  mutate(weight = sprintf("%.17g", weight))
+```
+
+###
+
+Computers store numbers in binary, which cannot represent most decimals exactly, so R stores `2.8` as 2.7999999999999998, while a calculation such as `28 * 0.1` gives 2.8000000000000003. The almonds in each pair of rows weigh the same to the nearest tenth of a gram, and [R FAQ 7.31](https://cran.r-project.org/doc/FAQ/R-FAQ.html#Why-doesn_0027t-R-think-these-numbers-are-equal_003f) explains why R does not think such numbers are equal.
+
+### Exercise 11
+
+Replace the code in that chunk so that it calculates the proportion of almonds heavier than 3.8 grams twice: once from `weight` as it is stored, and once after rounding `weight` to the nearest tenth. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-almonds-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the proportion of almonds heavier than 3.8 grams twice: once from weight as it is stored, and once after rounding weight to the nearest tenth. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-almonds-11-answer
+#| echo: true
+almonds_bowl |>
+  summarize(prop_stored = mean(weight > 3.8),
+            prop_rounded = mean(round(weight, 1) > 3.8))
+```
+
+###
+
+The 516 almonds stored as 3.8000000000000003 grams weigh 3.8 grams on the scale, but the stored weights count them as heavier than 3.8, which raises the proportion from 0.340 to 0.443. The book makes this same comparison, without rounding, for its next example: the difference between the proportion of red balls and the proportion of almonds heavier than 3.8 grams.
+
+### Exercise 12
+
+Replace the code in that chunk so that it creates `prop_joined`, with one row for each of 1,000 replicates and these columns: `prop_red`, the proportion of red balls in a random sample of 50 from `bowl`, `prop_almond`, the proportion of almonds heavier than 3.8 grams, after rounding, in a random sample of 60 from `almonds_bowl`, and `prop_diff`, the first minus the second. Set the seed to 76 first. Then print `prop_joined`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sampling-almonds-12
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it creates prop_joined, with one row for each of 1,000 replicates and these columns: prop_red, the proportion of red balls in a random sample of 50 from bowl, prop_almond, the proportion of almonds heavier than 3.8 grams, after rounding, in a random sample of 60 from almonds_bowl, and prop_diff, the first minus the second. Set the seed to 76 first. Then print prop_joined. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-almonds-12-answer
+#| echo: true
+set.seed(76)
+prop_joined <- bowl |>
+  rep_slice_sample(n = 50, reps = 1000) |>
+  summarize(prop_red = mean(color == "red")) |>
+  inner_join(almonds_bowl |>
+               rep_slice_sample(n = 60, reps = 1000) |>
+               summarize(prop_almond = mean(round(weight, 1) > 3.8)),
+             by = "replicate") |>
+  mutate(prop_diff = prop_red - prop_almond)
+prop_joined
+```
+
+###
+
+The samples from each bowl do not need to be of the same size, here $n_1 = 50$ balls and $n_2 = 60$ almonds. Joining the two sets of sample proportions by `replicate` pairs the first sample of balls with the first sample of almonds, the second with the second, and so on.
+
+### Exercise 13
+
+Delete the line that prints `prop_joined`, so that the chunk only creates it. Start a new chunk with a histogram of `prop_diff`, with bins 0.04 wide. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sampling-almonds-13
+#| echo: false
+learnr2::question(
+  "Delete the line that prints prop_joined, so that the chunk only creates it. Start a new chunk with a histogram of prop_diff, with bins 0.04 wide. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-almonds-13-answer
+#| echo: true
+#| fig-alt: "Histogram of prop_diff for 1,000 pairs of samples, bell-shaped and centered a little above zero, with values from about -0.25 to 0.28."
+prop_joined |>
+  ggplot(aes(x = prop_diff)) +
+  geom_histogram(binwidth = 0.04)
+```
+
+###
+
+The sampling distribution of the difference in sample proportions also looks bell-shaped, centered near 0.033. With the weights as stored, the same seed gives a histogram centered near -0.07, the negative center the book reports.
+
+### Exercise 14
+
+Improve the plot. Show the differences as percentages and draw a vertical line at the population difference, 0.375 - 0.340 = 0.035. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sampling-almonds-14
+#| echo: false
+learnr2::question(
+  "Improve the plot. Show the differences as percentages and draw a vertical line at the population difference, 0.375 - 0.340 = 0.035. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sampling-almonds-14-answer
+#| echo: true
+#| fig-alt: "Histogram of the difference between the percentage of red balls in a sample of 50 and the percentage of almonds heavier than 3.8 grams in a sample of 60, for 1,000 pairs of samples, with a red line at the population difference of 3.5%. The population difference is 3.5 percentage points, but 37% of the pairs of samples put it at zero or below."
+prop_joined |>
+  ggplot(aes(x = prop_diff)) +
+  geom_histogram(binwidth = 0.04) +
+  geom_vline(xintercept = 0.035, color = "red") +
+  scale_x_continuous(labels = scales::label_percent()) +
+  theme_minimal() +
+  labs(title = "Red Balls Minus Heavy Almonds in 1,000 Pairs of Random Samples",
+       subtitle = "The population difference is 3.5 percentage points, but 37% of the\npairs of samples put it at zero or below",
+       x = "Percentage Red Minus Percentage Heavier Than 3.8 Grams",
+       y = "Pairs of Samples",
+       caption = "Source: simulated samples of 50 balls from bowl and 60 almonds from almonds_bowl,\nin the moderndive package. The red line marks the population difference.")
+```
+
+###
+
+The standard error of a difference is the square root of the sum of the variances (squared standard errors) of each sample proportion, here $\sqrt{0.375 \cdot 0.625/50 + 0.340 \cdot 0.660/60} = 0.092$, more than twice the 0.035 difference. Whether you add or subtract statistics, you are effectively adding more uncertainty into your results and the dispersion increases because of it.
+
+## Summary
+
+This tutorial covered [Chapter 7: Sampling](https://moderndive.com/v2/07-sampling.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You have learned to distinguish a population, a sample, and a sampling distribution, to simulate repeated samples from a population, to see how the sample size affects the spread of a sampling distribution, and to connect the Central Limit Theorem to the bell shape of the sampling distribution of the sample mean.
+
+The mean of all the sample proportions will be exactly the same as the population proportion. The standard deviation of the sample proportions, also called the standard error, is inversely proportional to the square root of the sample size: the larger the sample size used to calculate sample proportions, the closer those sample proportions will be to the population proportion, on average. As long as the random samples used are large enough, the sampling distribution of the sample proportion will approximate the normal distribution, regardless of how many red and white balls are in the bowl.
+
+For the normal distribution, read the [Normal distribution](https://moderndive.com/v2/91-appendixA.html#sec-appendix-normal-curve) section of the book's Appendix A. For why two numbers that both print as 2.8 need not be equal, read [R FAQ 7.31](https://cran.r-project.org/doc/FAQ/R-FAQ.html#Why-doesn_0027t-R-think-these-numbers-are-equal_003f).
+
+Many sentences in this tutorial, and its figures, come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two finished plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two finished plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/sampling/blob/main/analysis.qmd
+```
+
+###
+
+*Random sampling* addresses *generalizability*, whether findings apply to the broader population, while *random assignment* addresses *causality*, whether a treatment caused an observed difference. When you read a study, the first questions to ask are: "How were the subjects sampled?" and "Were the groups assigned, or just observed?"
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd. Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/sampling/
+```
+
+###
+
+A poll of 200 voters that finds 52% support, when the population proportion is 50%, is no surprise: with $n = 200$ and $p = 0.5$, the standard error of $\widehat{p}$ is about $\sqrt{0.5 \times 0.5 / 200} \approx 0.035$. Sampling variability is *expected*, not surprising.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "sampling")
+```
