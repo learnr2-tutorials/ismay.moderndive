@@ -1,0 +1,48 @@
+<!-- README.md is generated from README.Rmd. Please edit that file -->
+
+# ModernDive Tutorials
+
+<!-- badges: start -->
+[![R build status](https://github.com/learnr2-tutorials/ismay.moderndive/workflows/R-CMD-check/badge.svg)](https://github.com/learnr2-tutorials/ismay.moderndive/actions)
+<!-- badges: end -->
+
+Package website: <https://learnr2-tutorials.github.io/ismay.moderndive/>
+
+## About this package
+
+**ismay.moderndive** is a collection of tutorials, one per chapter, accompanying [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) (2nd edition) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. Students work through each chapter's ideas in R, using AI to build an analysis in their own Quarto document. Built with **[learnr2](https://github.com/PPBDS/learnr2)**: each tutorial is a Quarto document rendered to a static web page.
+
+The tutorials use sentences and figures from the book, some adapted, under its [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/). That material may not be used commercially, and stays under the same license. Everything else in the package is MIT licensed.
+
+## Installation
+
+Install the development version from [GitHub](https://github.com/) with:
+
+``` r
+remotes::install_github("learnr2-tutorials/ismay.moderndive", dependencies = TRUE)
+```
+
+This also installs **learnr2** from CRAN and every package the tutorials use. Rendering a tutorial requires the [Quarto CLI](https://quarto.org/docs/get-started/).
+
+## Suggested paths
+
+The book has four parts, and its preface suggests no particular path through them. There is one tutorial per chapter, so each of these is also a path through the tutorials.
+
+- **A full course:** the tutorials in order, Chapters 1 to 11.
+- **Data science with the tidyverse:** Chapters 1 to 4, on visualizing, wrangling, importing, and tidying data.
+- **Modeling and inference, for students who already know the tidyverse:** Chapters 5 to 10. Chapters 8 to 10 build on Chapter 7, which introduces sampling distributions, so do not skip it.
+
+No tutorial relies on setup done in another.
+
+## Tutorials
+
+The recommended way to launch tutorials is with the [R Tutorials extension for VS Code](https://open-vsx.org/extension/PPBDS/vscode-r-tutorials), which lists every installed tutorial and lets you start one with a click.
+
+As a backup, you can launch a tutorial from the R console with `learnr2::run_tutorial()`, providing the short name of the tutorial and the package name.
+
+```
+learnr2::run_tutorial(name = "getting-started",
+                     package = "ismay.moderndive")
+```
+
+The tutorials are being written, one per chapter, in the book's order. Each is listed here when it is added.

@@ -1,0 +1,23 @@
+#' Tutorials for Statistical Inference via Data Science
+#'
+#' A collection of interactive tutorials, one per chapter, accompanying
+#' *Statistical Inference via Data Science: A ModernDive into R and the Tidyverse* by Chester Ismay, Albert Y. Kim, and Arturo Valdivia.
+#' Tutorials are built with the learnr2 package: Quarto documents rendered to
+#' static web pages. Students do the work in their own `analysis.qmd`, using
+#' AI, and submit evidence of each step.
+#'
+#' @description
+#' The ismay.moderndive package provides interactive tutorials on data science with the tidyverse, regression, and statistical inference by simulation.
+#'
+#' @section Tutorials:
+#' \itemize{
+#' }
+#'
+#' @section Running Tutorials:
+#' To run a tutorial, use:
+#' \code{learnr2::run_tutorial(name = "tutorial_name", package = "ismay.moderndive")}
+#'
+#' @importFrom learnr2 question
+#'
+#' @keywords internal
+"_PACKAGE"

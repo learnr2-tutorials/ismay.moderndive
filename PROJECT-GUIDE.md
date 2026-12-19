@@ -1,0 +1,79 @@
+# Project guide: ismay.moderndive
+
+`ismay.moderndive` is a learnr2 tutorial package with one tutorial per chapter of
+*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*,
+covering data visualization and wrangling with the tidyverse, regression, and
+statistical inference by simulation.
+
+## Read first: making-tutorials
+
+The rules for every tutorial live in
+**[learnr2-tutorials/making-tutorials](https://github.com/learnr2-tutorials/making-tutorials)**
+(locally: [`../making-tutorials/`](../making-tutorials/)): its
+[guide](https://github.com/learnr2-tutorials/making-tutorials/blob/main/guide.md) and
+[style rules](https://github.com/learnr2-tutorials/making-tutorials/blob/main/style.md).
+Read them first. They are the default wherever this file is silent.
+
+This file is the package's `PROJECT-GUIDE.md`, which the guide requires of every
+collection (§1, *The project guide*). It says only what is specific to this package:
+its source, what the guide leaves to the project, and the departures. `CLAUDE.md`
+only imports it. Both are build-ignored. When a lesson learned here applies to every
+collection, fix it in making-tutorials, not here.
+
+## The source
+
+**[*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/)**
+(2nd edition) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. Its source is
+[moderndive/ModernDive_book](https://github.com/moderndive/ModernDive_book), on the
+**`v2` branch** (the default branch is the first edition): one Quarto file per
+chapter (`02-visualization.qmd`), with hand-made images in `images/`. Work from the
+`.qmd`, so that copied sentences are exact.
+
+**License: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)**, in
+the repo's `LICENSE.md`. The guide's *copy and adapt* rules apply (§7, *The source's
+license*), under both SA and NC. Acknowledge with the guide's sentence, naming
+CC BY-NC-SA 4.0. Leave out any figure the book credits to someone else.
+
+Each chapter's tutorial:
+
+| # | Directory | Chapter | Source file |
+|---|---|---|---|
+| 1 | `getting-started` | [Getting Started with Data in R](https://moderndive.com/v2/01-getting-started.html) | `01-getting-started.qmd` |
+| 2 | `data-visualization` | [Data Visualization](https://moderndive.com/v2/02-visualization.html) | `02-visualization.qmd` |
+| 3 | `data-wrangling` | [Data Wrangling](https://moderndive.com/v2/03-wrangling.html) | `03-wrangling.qmd` |
+| 4 | `tidy-data` | [Data Importing and Tidy Data](https://moderndive.com/v2/04-tidy.html) | `04-tidy.qmd` |
+| 5 | `simple-linear-regression` | [Simple Linear Regression](https://moderndive.com/v2/05-regression.html) | `05-regression.qmd` |
+| 6 | `multiple-regression` | [Multiple Regression](https://moderndive.com/v2/06-multiple-regression.html) | `06-multiple-regression.qmd` |
+| 7 | `sampling` | [Sampling](https://moderndive.com/v2/07-sampling.html) | `07-sampling.qmd` |
+| 8 | `confidence-intervals` | [Estimation, Confidence Intervals, and Bootstrapping](https://moderndive.com/v2/08-confidence-intervals.html) | `08-confidence-intervals.qmd` |
+| 9 | `hypothesis-testing` | [Hypothesis Testing](https://moderndive.com/v2/09-hypothesis-testing.html) | `09-hypothesis-testing.qmd` |
+| 10 | `inference-for-regression` | [Inference for Regression](https://moderndive.com/v2/10-inference-for-regression.html) | `10-inference-for-regression.qmd` |
+| 11 | `tell-your-story` | [Tell Your Story with Data](https://moderndive.com/v2/11-tell-your-story-with-data.html) | `11-tell-your-story-with-data.qmd` |
+
+## What this package sets
+
+- **Reference tutorial:** `inst/tutorials/getting-started/`. Copy its patterns.
+- **Students arrive** having done `vscode.tutorials` through its Quarto tutorial. They
+  have not used the tidyverse: this book teaches it, in Chapters 1 to 4.
+- **RStudio.** The book assumes RStudio. Our students use VS Code (guide §1), so never
+  copy a sentence that names RStudio or its panes. Adapt it or leave it out.
+- **Data** comes from the R packages the book uses, above all **moderndive** (the
+  book's own package), **nycflights23**, **fivethirtyeight**, and **gapminder**. Use
+  the current CRAN version of each; where it differs from the book's, follow the
+  package (guide §7, *Not its outdated code*). A file the book reads from a URL is
+  copied into the tutorial's `data/` and downloaded from there.
+- **Simulation before formulas.** The book teaches inference with **infer**
+  (specify, hypothesize, generate, calculate, visualize), and so do our answer
+  chunks. Students' AI may simulate any way it likes, since what they compare is the
+  result. Set a seed in every answer chunk that simulates, and give the seed in the
+  prompt, so that results can be compared.
+- **Learning checks** are the book's exercises, not ours (guide §7, *Not its
+  exercises*).
+- **The chapter's summary.** Each chapter ends with a *Conclusion* section. Copy its
+  summary sentences into the tutorial's Summary (guide §7), but not its *Additional
+  resources* or *What's to come?* text, beyond the further readings.
+
+## Departures from the guide
+
+None yet. Record any departure here: name the rule, say what this package does
+instead, and why. Mark a known gap that is not yet fixed *not yet done*.
