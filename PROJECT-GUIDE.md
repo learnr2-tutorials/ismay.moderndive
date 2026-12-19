@@ -78,8 +78,11 @@ Each chapter's tutorial:
   discovery. Any later comparison of `weight` with a threshold rounds first:
   `round(weight, 1) > 3.8`. The book does not, so its difference in proportions in
   Chapter 7 has the wrong sign.
-- **Simulations** set the book's seed (`set.seed(76)` in Chapter 7), and the prompt
-  gives it. Several sample sizes go in one pipe:
+- **Simulations** set the seed the book shows for that simulation, so our numbers
+  match the book's (76 in Chapter 7; 202 and 20 in Chapter 8), or the chapter's global
+  seed where it shows none. The prompt gives the seed. Use the book's functions
+  (`rep_slice_sample()`, `rep_sample_n()`, the **infer** verbs). Several sample sizes go
+  in one pipe:
   `c(25, 50, 100) |> map(\(size) ...) |> list_rbind()`.
 - **Plots before Chapter 2.** The guide ends every topic with a plot, so Chapter 1's
   tutorial has plots, though the book teaches **ggplot2** in Chapter 2. The AI writes
