@@ -103,3 +103,9 @@ Each is listed here when it is added.
   steeply in high-income countries; the second finds that the slope of
   income on debt flips from positive to negative once credit limit is
   held fixed.
+- *Sampling* (“sampling”). Chapter 7: populations, samples, and sampling
+  distributions, simulated with `rep_slice_sample()`. The first topic
+  finds that samples of 100 red and white balls vary about half as much
+  as samples of 25; the second finds that 516 almonds weighing 3.8 grams
+  are stored as 3.8000000000000003, which flips the sign of the book’s
+  difference in proportions.

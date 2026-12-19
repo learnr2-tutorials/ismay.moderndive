@@ -41,6 +41,10 @@ using AI, and submit evidence of each step.
   variables, interaction and parallel slopes models, fitted values and
   residuals, partial slopes
 
+- **Sampling** (sampling): Chapter 7 — population and sample, sampling
+  variation, standard error, the Central Limit Theorem, difference in
+  sample proportions, floating-point weights
+
 ## Running Tutorials
 
 To run a tutorial, use:

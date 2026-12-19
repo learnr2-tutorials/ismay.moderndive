@@ -83,6 +83,16 @@ Each chapter’s tutorial:
 - **Models are one pipe**, such as `lm(...) |> get_regression_points()`,
   not saved to an intermediate name. Use `drop_na()` where the book uses
   [`na.omit()`](https://rdrr.io/r/stats/na.fail.html).
+- **`almonds_bowl` weights are not exact tenths.** The help page says
+  weights are to the nearest tenth of a gram, but some are stored as,
+  say, 3.8000000000000003, so `weight > 3.8` counts 516 almonds of
+  exactly 3.8 grams. `sampling` makes this its discovery. Any later
+  comparison of `weight` with a threshold rounds first:
+  `round(weight, 1) > 3.8`. The book does not, so its difference in
+  proportions in Chapter 7 has the wrong sign.
+- **Simulations** set the book’s seed (`set.seed(76)` in Chapter 7), and
+  the prompt gives it. Several sample sizes go in one pipe:
+  `c(25, 50, 100) |> map(\(size) ...) |> list_rbind()`.
 - **Plots before Chapter 2.** The guide ends every topic with a plot, so
   Chapter 1’s tutorial has plots, though the book teaches **ggplot2** in
   Chapter 2. The AI writes the code, so students need not know
