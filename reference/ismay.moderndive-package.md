@@ -20,6 +20,11 @@ using AI, and submit evidence of each step.
   categorical variables, missing values, identification and measurement
   variables, help files
 
+- **Simple Linear Regression** (simple-linear-regression): Chapter 5 —
+  correlation, fitting a regression line, slope and intercept, fitted
+  values and residuals, least squares, confounding, a categorical
+  explanatory variable and offsets from a baseline
+
 ## Running Tutorials
 
 To run a tutorial, use:
