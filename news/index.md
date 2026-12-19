@@ -2,6 +2,9 @@
 
 ## ismay.moderndive (development version)
 
+- Added the tutorial for Chapter 2, *Data Visualization*
+  (`data- visualization`).
+
 - Added the tutorial for Chapter 6, *Multiple Regression*
   (`multiple- regression`), which uses the UN member states data from
   **moderndive** and the `Credit` data from **ISLR2**.

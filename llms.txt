@@ -69,6 +69,12 @@ Each is listed here when it is added.
   where the missing values in `flights` turn out to be canceled flights,
   bunched on a few summer days, and the `airports` table turns out to
   have a name shared by three airports and two airports in Europe.
+- *Data Visualization* (“data-visualization”). Chapter 2: the grammar of
+  graphics and the five named graphs, with transparency, jittering, and
+  faceting. Envoy Air’s delays and early-January wind at Newark lead to
+  scatterplots and linegraphs; then a gappy histogram of New York wind
+  speeds reveals that they were recorded in whole knots, and a faceted
+  barplot shows which airline leads at each New York airport.
 - *Data Wrangling* (“data-wrangling”). Chapter 3: filtering,
   summarizing, and grouping the hourly `weather` data, which shows that
   JFK was the windiest airport in every month and that `wind_gust` is

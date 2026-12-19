@@ -20,6 +20,10 @@ using AI, and submit evidence of each step.
   categorical variables, missing values, identification and measurement
   variables, help files
 
+- **Data Visualization** (data-visualization): Chapter 2 — the grammar
+  of graphics, scatterplots, overplotting, linegraphs, histograms and
+  bins, faceting, boxplots, barplots
+
 - **Data Wrangling** (data-wrangling): Chapter 3 — the pipe, filter,
   summarize, group_by, missing values and na.rm, mutate, arrange, inner
   and anti joins, select and rename
