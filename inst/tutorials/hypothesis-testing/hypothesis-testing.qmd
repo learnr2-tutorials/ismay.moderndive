@@ -1,0 +1,1113 @@
+---
+title: "Hypothesis Testing"
+subtitle: "Permutation tests and p-values: metal's edge over deep house in Spotify popularity, and a real difference in IMDb ratings that a test at α = 0.001 misses."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 9
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(moderndive)
+library(infer)
+library(ggplot2movies)
+knitr::opts_chunk$set(out.width = "90%")
+
+spotify_metal_deephouse <- spotify_by_genre |>
+  filter(track_genre %in% c("metal", "deep-house")) |>
+  select(track_genre, artists, track_name, popularity, popular_or_not)
+
+obs_diff_prop <- spotify_metal_deephouse |>
+  specify(formula = popular_or_not ~ track_genre, success = "popular") |>
+  calculate(stat = "diff in props", order = c("metal", "deep-house"))
+
+set.seed(2024)
+null_distribution <- spotify_metal_deephouse |>
+  specify(formula = popular_or_not ~ track_genre, success = "popular") |>
+  hypothesize(null = "independence") |>
+  generate(reps = 1000, type = "permute") |>
+  calculate(stat = "diff in props", order = c("metal", "deep-house"))
+
+obs_diff_means <- movies_sample |>
+  specify(formula = rating ~ genre) |>
+  calculate(stat = "diff in means", order = c("Action", "Romance"))
+
+set.seed(76)
+null_distribution_movies <- movies_sample |>
+  specify(formula = rating ~ genre) |>
+  hypothesize(null = "independence") |>
+  generate(reps = 1000, type = "permute") |>
+  calculate(stat = "diff in means", order = c("Action", "Romance"))
+
+action_romance <- movies |>
+  filter(Action + Romance == 1) |>
+  mutate(genre = if_else(Action == 1, "Action", "Romance")) |>
+  select(title, year, rating, genre)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 9: Hypothesis Testing](https://moderndive.com/v2/09-hypothesis-testing.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You will learn how to state a null and an alternative hypothesis, how to conduct a permutation test and compute a $p$-value, how to decide whether to reject the null hypothesis, and how a test can still reach the wrong conclusion, as one does for IMDb movie ratings.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `hypothesis-testing`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Hypothesis Testing"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named hypothesis-testing. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Hypothesis Testing\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+In hypothesis testing, a claim is made about a value or characteristic of the population and then a random sample is used to infer about the plausibility of this claim or hypothesis. The book's first example tests a company's claim that its chocolate-covered almonds weigh 3.6 grams on average, $H_0: \mu = 3.6$ versus $H_A: \mu \neq 3.6$, with a random sample of 100 almonds.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads the **[tidyverse](https://www.tidyverse.org/)**, **[moderndive](https://moderndive.github.io/moderndive/)**, **[infer](https://infer.tidymodels.org/)**, and **[ggplot2movies](https://github.com/hadley/ggplot2movies)**, with `#| message: false` so the startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads the tidyverse, moderndive, infer, and ggplot2movies, with #| message: false so the startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(moderndive)
+library(infer)
+library(ggplot2movies)
+```
+
+###
+
+The packages **moderndive** and **infer** contain functions and data frames that will be used in this tutorial, and **ggplot2movies** holds `movies`, a data frame of IMDb ratings. The **infer** package was designed around one general framework, so its code for a hypothesis test is nearly the same as its code for a confidence interval.
+
+## Music popularity
+
+Imagine you are a music analyst for Spotify, and you are curious about whether fans of metal or deep house are more passionate about their favorite genres. You want to determine if there's a significant difference in the popularity of these two genres.
+
+### Exercise 1
+
+Add a chunk that prints `spotify_by_genre`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: music-popularity-1
+#| echo: false
+learnr2::question(
+  "Add a chunk that prints spotify_by_genre. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: music-popularity-1-answer
+#| echo: true
+spotify_by_genre
+```
+
+###
+
+The **moderndive** package contains the data on 6,000 songs, which the book also calls tracks, in the `spotify_by_genre` data frame. There are six genres selected in that data (`country`, `deep-house`, `dubstep`, `hip-hop`, `metal`, and `rock`), with 1,000 songs each.
+
+### Exercise 2
+
+Replace the code in that chunk so that it creates `spotify_metal_deephouse` from `spotify_by_genre`. Keep only the `metal` and `deep-house` songs, and only the columns `track_genre`, `artists`, `track_name`, `popularity`, and `popular_or_not`. Print `spotify_metal_deephouse`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: music-popularity-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it creates spotify_metal_deephouse from spotify_by_genre. Keep only the metal and deep-house songs, and only the columns track_genre, artists, track_name, popularity, and popular_or_not. Print spotify_metal_deephouse. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: music-popularity-2-answer
+#| echo: true
+spotify_metal_deephouse <- spotify_by_genre |>
+  filter(track_genre %in% c("metal", "deep-house")) |>
+  select(track_genre, artists, track_name, popularity, popular_or_not)
+
+spotify_metal_deephouse
+```
+
+Every test in this topic uses `spotify_metal_deephouse`. If yours has a different number of rows or different columns, replace your code with ours.
+
+###
+
+`popularity` is a metric given by Spotify, and `popular_or_not` is a categorical representation of the `popularity` column with any value above 50 referring to `popular` and anything at or below 50 as `not popular`. The decision made by the authors to call a song "popular" if its `popularity` is above 50 is arbitrary and could be changed to any other value.
+
+### Exercise 3
+
+Delete the line that prints `spotify_metal_deephouse`, so that the chunk only creates it. Start a new chunk that shows, for each genre, the number of songs, the number of popular songs, and the proportion of songs that are popular. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: music-popularity-3
+#| echo: false
+learnr2::question(
+  "Delete the line that prints spotify_metal_deephouse, so that the chunk only creates it. Start a new chunk that shows, for each genre, the number of songs, the number of popular songs, and the proportion of songs that are popular. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: music-popularity-3-answer
+#| echo: true
+spotify_metal_deephouse |>
+  summarize(n_songs = n(),
+            n_popular = sum(popular_or_not == "popular"),
+            prop_popular = n_popular / n_songs,
+            .by = track_genre)
+```
+
+###
+
+Of the 1,000 metal songs, 563 were popular, a proportion of 0.563, while 529 of the 1,000 deep house songs were popular, a proportion of 0.529. Comparing these two rates of popularity, it appears that metal songs were popular at a rate 0.563 − 0.529 = 0.034 = 3.4 percentage points higher than deep house songs.
+
+### Exercise 4
+
+Replace the code in that chunk with a histogram of `popularity`, with one panel for each genre. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: music-popularity-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a histogram of popularity, with one panel for each genre. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: music-popularity-4-answer
+#| echo: true
+#| fig-alt: "Histograms of popularity, one panel for deep-house and one for metal. Most deep house songs fall between 40 and 65, and most metal songs between 40 and 80, but each panel also has a tall bar at zero, about 100 songs high for deep house and more than 250 for metal."
+spotify_metal_deephouse |>
+  ggplot(aes(x = popularity)) +
+  geom_histogram(binwidth = 5) +
+  facet_wrap(~ track_genre)
+```
+
+###
+
+Metal's tall bar at zero is its tallest: 205 metal songs and 85 deep house songs have a `popularity` of exactly 0. Away from zero, metal songs sit higher on the scale than deep house songs, so these zeros hold metal's popularity rate down.
+
+### Exercise 5
+
+Replace the code in that chunk so that it counts the rows for each song, identified by its genre, artists, and track name, from most rows to fewest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: music-popularity-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts the rows for each song, identified by its genre, artists, and track name, from most rows to fewest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: music-popularity-5-answer
+#| echo: true
+spotify_metal_deephouse |>
+  count(track_genre, artists, track_name, sort = TRUE)
+```
+
+###
+
+"On Repeat" by Robin Schulz and David Guetta has 11 rows, and Evanescence's "Bring Me To Life" has 9. The 2,000 rows hold only 1,756 different songs: 828 metal songs and 928 deep house songs.
+
+### Exercise 6
+
+Replace the code in that chunk so that it shows the `album_name`, `popularity`, and `popular_or_not` of every copy of Evanescence's "Bring Me To Life" in `spotify_by_genre`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: music-popularity-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows the album_name, popularity, and popular_or_not of every copy of Evanescence's \"Bring Me To Life\" in spotify_by_genre. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: music-popularity-6-answer
+#| echo: true
+spotify_by_genre |>
+  filter(artists == "Evanescence", track_name == "Bring Me To Life") |>
+  select(album_name, popularity, popular_or_not)
+```
+
+###
+
+The copy on *Fallen*, the band's own album, has a popularity of 82. The other eight copies, on Halloween compilations, have a popularity of 0 or 2, so one hit song counts as one popular metal song and eight unpopular ones.
+
+### Exercise 7
+
+Using **infer**, replace the code in that chunk so that it creates `obs_diff_prop`, the difference between the proportion of metal songs that are popular and the proportion of deep house songs that are popular, from `spotify_metal_deephouse`. Print `obs_diff_prop`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: music-popularity-7
+#| echo: false
+learnr2::question(
+  "Using infer, replace the code in that chunk so that it creates obs_diff_prop, the difference between the proportion of metal songs that are popular and the proportion of deep house songs that are popular, from spotify_metal_deephouse. Print obs_diff_prop. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: music-popularity-7-answer
+#| echo: true
+obs_diff_prop <- spotify_metal_deephouse |>
+  specify(formula = popular_or_not ~ track_genre, success = "popular") |>
+  calculate(stat = "diff in props", order = c("metal", "deep-house"))
+
+obs_diff_prop
+```
+
+###
+
+Our test is $H_0: p_{m} - p_{d} = 0$, the *null hypothesis* that metal and deep house have the same popularity rate, versus $H_A: p_{m} - p_{d} > 0$, the *alternative hypothesis* that metal is popular at a higher rate. The *observed test statistic* is the value of the test statistic that we observed in real life, here $\widehat{p}_{m} - \widehat{p}_{d} = 0.034$.
+
+### Exercise 8
+
+Delete the line that prints `obs_diff_prop`, so that the chunk only creates it. Start a new chunk that creates `null_distribution`: assume that genre has no bearing on popularity, shuffle the `popular_or_not` labels across the 2,000 songs 1,000 times, and calculate the difference in the proportion of popular songs, metal minus deep house, for each shuffle. Run `set.seed(2024)` first, so that your shuffles match ours. Print `null_distribution`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: music-popularity-8
+#| echo: false
+learnr2::question(
+  "Delete the line that prints obs_diff_prop, so that the chunk only creates it. Start a new chunk that creates null_distribution: assume that genre has no bearing on popularity, shuffle the popular_or_not labels across the 2,000 songs 1,000 times, and calculate the difference in the proportion of popular songs, metal minus deep house, for each shuffle. Run set.seed(2024) first, so that your shuffles match ours. Print null_distribution. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: music-popularity-8-answer
+#| echo: true
+set.seed(2024)
+null_distribution <- spotify_metal_deephouse |>
+  specify(formula = popular_or_not ~ track_genre, success = "popular") |>
+  hypothesize(null = "independence") |>
+  generate(reps = 1000, type = "permute") |>
+  calculate(stat = "diff in props", order = c("metal", "deep-house"))
+
+null_distribution
+```
+
+###
+
+![](images/fig-inferht.png){width=90% fig-alt="Workflow diagram for hypothesis tests using infer: specify, then hypothesize, then generate, then calculate, then visualize."}
+
+The workflow is almost identical to the one for confidence intervals, except for an additional `hypothesize()` step between the `specify()` and `generate()` steps. The 1,000 values of `stat` form the *null distribution*, the sampling distribution of the test statistic *assuming the null hypothesis $H_0$ is true*.
+
+### Exercise 9
+
+Delete the line that prints `null_distribution`, so that the chunk only creates it. Start a new chunk with a histogram of `null_distribution`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: music-popularity-9
+#| echo: false
+learnr2::question(
+  "Delete the line that prints null_distribution, so that the chunk only creates it. Start a new chunk with a histogram of null_distribution. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: music-popularity-9-answer
+#| echo: true
+#| fig-alt: "Histogram titled Simulation-Based Null Distribution of stat, the difference in proportions for 1,000 shuffles. It is roughly bell-shaped and centered at zero, with values running from about -0.07 to 0.08."
+visualize(null_distribution, bins = 25)
+```
+
+###
+
+The null distribution is centered at 0, as a world of no difference in popularity rates requires, and runs from -0.074 to 0.078. Shuffling is *permutation*, a form of resampling: while the bootstrap method involves resampling *with* replacement, permutation methods involve resampling *without* replacement.
+
+### Exercise 10
+
+Replace the code in that chunk so that it calculates the $p$-value: the proportion of the shuffled differences in `null_distribution` that are at least as large as `obs_diff_prop`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: music-popularity-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the p-value: the proportion of the shuffled differences in null_distribution that are at least as large as obs_diff_prop. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: music-popularity-10-answer
+#| echo: true
+null_distribution |>
+  get_p_value(obs_stat = obs_diff_prop, direction = "right")
+```
+
+###
+
+The *$p$-value* is the probability of obtaining a test statistic just as extreme as or more extreme than the observed test statistic *assuming the null hypothesis $H_0$ is true*. Here 65 of the 1,000 shuffles gave metal an edge of 0.034 or more, a $p$-value of 0.065.
+
+### Exercise 11
+
+Replace the code in that chunk with the histogram of `null_distribution` again, now with the observed difference marked and the part of the histogram that makes up the $p$-value shaded. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: music-popularity-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with the histogram of null_distribution again, now with the observed difference marked and the part of the histogram that makes up the p-value shaded. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: music-popularity-11-answer
+#| echo: true
+#| fig-alt: "Histogram titled Simulation-Based Null Distribution of the difference in proportions for 1,000 shuffles, centered at zero. A solid red line marks the observed difference of 0.034, and the few bars to its right are shaded."
+visualize(null_distribution, bins = 25) +
+  shade_p_value(obs_stat = obs_diff_prop, direction = "right")
+```
+
+###
+
+Since this $p$-value of 0.065 is smaller than the book's pre-specified significance level $\alpha$ = 0.1, we reject the null hypothesis $H_0: p_{m} - p_{d} = 0$. Observe that whether we reject the null hypothesis $H_0$ or not depends in large part on our choice of significance level $\alpha$: at the common $\alpha$ = 0.05, we would fail to reject it.
+
+### Exercise 12
+
+Improve the plot. Show the differences on the x-axis as percentages. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: music-popularity-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Show the differences on the x-axis as percentages. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: music-popularity-12-answer
+#| echo: true
+#| fig-alt: "Histogram of the difference in the proportion of popular songs, metal minus deep house, in 1,000 shuffles, centered at 0%, with the observed difference of 3.4% marked and the bars to its right shaded. Only 65 of 1,000 shuffles gave metal an edge of 3.4 points or more, so we reject the null hypothesis of no difference at alpha = 0.1."
+visualize(null_distribution, bins = 25) +
+  shade_p_value(obs_stat = obs_diff_prop, direction = "right") +
+  scale_x_continuous(labels = scales::label_percent()) +
+  theme_minimal() +
+  labs(title = "Shuffled Differences in Popularity, Metal Minus Deep House",
+       subtitle = "Only 65 of 1,000 shuffles gave metal an edge of 3.4 points or more,\nso we reject the null hypothesis of no difference at alpha = 0.1",
+       x = "Difference in Proportion of Popular Songs",
+       y = "Shuffles",
+       caption = "Source: Spotify, via the moderndive package")
+```
+
+###
+
+**The $p$-value is not the probability that $H_0$ is true.** It's the probability of seeing data this extreme *if $H_0$ were true*.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Test metal against deep house popularity
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: music-popularity-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Test metal against deep house popularity In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+3c8e1f4 (HEAD -> main, origin/main) Test metal against deep house popularity
+b72d9a0 Initial commit
+```
+
+###
+
+The test treats the 2,000 rows as 2,000 separate songs, but 266 metal rows and only 120 deep house rows belong to songs with more than one copy, and most of those copies are unpopular. Keeping only the most popular copy of each song, 65.8% of the 828 metal songs and 55.4% of the 928 deep house songs are popular, a gap three times as wide.
+
+## Action or romance movies
+
+This topic applies hypothesis testing to the question: "Are action or romance movies rated higher on IMDb?" [IMDb](https://www.imdb.com/) is a database on the internet providing information on movie and television show casts, plot summaries, trivia, and ratings.
+
+### Exercise 1
+
+Start a new chunk that prints `movies_sample`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: action-or-romance-movies-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that prints movies_sample. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: action-or-romance-movies-1-answer
+#| echo: true
+movies_sample
+```
+
+###
+
+The variables include the `title` and `year` the movie was filmed. Furthermore, we have a numerical variable `rating`, which is the IMDb rating out of 10 stars, and a binary categorical variable `genre` indicating if the movie was an `Action` or `Romance` movie.
+
+### Exercise 2
+
+Replace the code in that chunk so that it shows, for each `genre`, the number of movies and the mean and standard deviation of `rating`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: action-or-romance-movies-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows, for each genre, the number of movies and the mean and standard deviation of rating. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: action-or-romance-movies-2-answer
+#| echo: true
+movies_sample |>
+  summarize(n = n(),
+            mean_rating = mean(rating),
+            std_dev = sd(rating),
+            .by = genre)
+```
+
+###
+
+Observe that we have 36 movies with an average rating of 6.32 stars and 32 movies with an average rating of 5.28 stars. So there appears to be an edge of about one star in favor of romance movies.
+
+### Exercise 3
+
+Replace the code in that chunk with a boxplot of `rating` for each `genre`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: action-or-romance-movies-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a boxplot of rating for each genre. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: action-or-romance-movies-3-answer
+#| echo: true
+#| fig-alt: "Boxplots of rating for Action and Romance movies. The Romance box sits higher, with a median above 6.5 against about 5 for Action, but the two boxes overlap."
+movies_sample |>
+  ggplot(aes(x = genre, y = rating)) +
+  geom_boxplot()
+```
+
+###
+
+Eyeballing the boxplot, romance movies have a higher median rating, 6.65 against 5.1. However, there is a large amount of overlap between the boxes.
+
+### Exercise 4
+
+Using **infer**, replace the code in that chunk so that it creates `obs_diff_means`, the mean `rating` of the action movies minus the mean `rating` of the romance movies. Print `obs_diff_means`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: action-or-romance-movies-4
+#| echo: false
+learnr2::question(
+  "Using infer, replace the code in that chunk so that it creates obs_diff_means, the mean rating of the action movies minus the mean rating of the romance movies. Print obs_diff_means. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: action-or-romance-movies-4-answer
+#| echo: true
+obs_diff_means <- movies_sample |>
+  specify(formula = rating ~ genre) |>
+  calculate(stat = "diff in means", order = c("Action", "Romance"))
+
+obs_diff_means
+```
+
+###
+
+We will be testing $H_0: \mu_a - \mu_r = 0$ versus $H_A: \mu_a - \mu_r \neq 0$, a *two-sided test*, because evidence against the null hypothesis could come from either direction. The observed test statistic is $\overline{x}_a - \overline{x}_r = -1.05$, negative because we subtract the romance mean from the action mean.
+
+### Exercise 5
+
+Delete the line that prints `obs_diff_means`, so that the chunk only creates it. Start a new chunk that creates `null_distribution_movies`: assume that genre has no bearing on rating, shuffle the ratings across the 68 movies 1,000 times, and calculate the difference in mean rating, action minus romance, for each shuffle. Run `set.seed(76)` first, so that your shuffles match ours. Print `null_distribution_movies`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: action-or-romance-movies-5
+#| echo: false
+learnr2::question(
+  "Delete the line that prints obs_diff_means, so that the chunk only creates it. Start a new chunk that creates null_distribution_movies: assume that genre has no bearing on rating, shuffle the ratings across the 68 movies 1,000 times, and calculate the difference in mean rating, action minus romance, for each shuffle. Run set.seed(76) first, so that your shuffles match ours. Print null_distribution_movies. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: action-or-romance-movies-5-answer
+#| echo: true
+set.seed(76)
+null_distribution_movies <- movies_sample |>
+  specify(formula = rating ~ genre) |>
+  hypothesize(null = "independence") |>
+  generate(reps = 1000, type = "permute") |>
+  calculate(stat = "diff in means", order = c("Action", "Romance"))
+
+null_distribution_movies
+```
+
+###
+
+For this test, the book pre-specifies a low significance level of $\alpha$ = 0.001. We will reject the hypothesis that there is no difference in mean ratings for all action and romance movies only if we have quite strong evidence, which is known as a "conservative" hypothesis testing procedure.
+
+### Exercise 6
+
+Delete the line that prints `null_distribution_movies`, so that the chunk only creates it. Start a new chunk with a histogram of `null_distribution_movies`, with 10 bins, that marks `obs_diff_means` and shades the $p$-value for a two-sided test. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: action-or-romance-movies-6
+#| echo: false
+learnr2::question(
+  "Delete the line that prints null_distribution_movies, so that the chunk only creates it. Start a new chunk with a histogram of null_distribution_movies, with 10 bins, that marks obs_diff_means and shades the p-value for a two-sided test. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: action-or-romance-movies-6-answer
+#| echo: true
+#| fig-alt: "Histogram titled Simulation-Based Null Distribution of the difference in mean ratings for 1,000 shuffles, centered at zero and running from about -1 to 1.5. A solid red line marks the observed difference near -1, and thin slivers in both tails are shaded."
+visualize(null_distribution_movies, bins = 10) +
+  shade_p_value(obs_stat = obs_diff_means, direction = "both")
+```
+
+###
+
+The histogram is the null distribution, the solid line is the observed test statistic of -1.05, and the two shaded areas of the histogram form the $p$-value. Since $H_A$ is two-sided, a shuffled difference of +1.05 or more counts as just as extreme as one of -1.05 or less.
+
+### Exercise 7
+
+Replace the code in that chunk so that it calculates the two-sided $p$-value. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: action-or-romance-movies-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the two-sided p-value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: action-or-romance-movies-7-answer
+#| echo: true
+null_distribution_movies |>
+  get_p_value(obs_stat = obs_diff_means, direction = "both")
+```
+
+###
+
+This $p$-value of 0.004 is very small: only 4 of the 1,000 shuffles gave a difference at least 1.05 stars from zero. But this $p$-value is larger than our (even smaller) pre-specified $\alpha$ significance level of 0.001, so we fail to reject the null hypothesis $H_0: \mu_a - \mu_r = 0$.
+
+### Exercise 8
+
+Replace the code in that chunk with the theory-based test of the same hypotheses, Welch's two-sample $t$-test. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: action-or-romance-movies-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with the theory-based test of the same hypotheses, Welch's two-sample t-test. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: action-or-romance-movies-8-answer
+#| echo: true
+movies_sample |>
+  t_test(formula = rating ~ genre,
+         order = c("Action", "Romance"),
+         alternative = "two-sided")
+```
+
+###
+
+Welch's test gives $t = -2.91$ and a $p$-value of 0.005, also larger than 0.001, the same conclusion we reached using the simulation-based approach. Theory-based methods have been used for decades when researchers did not have access to computers that could run thousands of calculations quickly and efficiently.
+
+### Exercise 9
+
+Replace the code in that chunk so that it prints `movies`, from **ggplot2movies**. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: action-or-romance-movies-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it prints movies, from ggplot2movies. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: action-or-romance-movies-9-answer
+#| echo: true
+movies
+```
+
+###
+
+The `movies` dataset in the **ggplot2movies** package contains information on 58,788 movies that have been rated by users of IMDb.com. The 68 movies of `movies_sample` were drawn at random from its action and romance movies, so `movies` holds the very population that the test tried to learn about.
+
+### Exercise 10
+
+In the R Terminal, run `?ggplot2movies::movies`. Copy and paste the Format section.
+
+```{r}
+#| label: action-or-romance-movies-10
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?ggplot2movies::movies. Copy and paste the Format section.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Format:
+
+     A data frame with 28819 rows and 24 variables
+
+        • title.  Title of the movie.
+
+        • year.  Year of release.
+
+        • budget.  Total budget (if known) in US dollars
+
+        • length.  Length in minutes.
+
+        • rating.  Average IMDB user rating.
+
+        • votes.  Number of IMDB users who rated this movie.
+
+        • r1-10.  Multiplying by ten gives percentile (to nearest 10%)
+          of users who rated this movie a 1.
+
+        • mpaa.  MPAA rating.
+
+        • action, animation, comedy, drama, documentary, romance,
+          short.  Binary variables representing if movie was classified
+          as belonging to that genre.
+```
+
+###
+
+The help page says 28,819 rows, but `movies` has 58,788, and it names the genre variables `action` and `romance`, while the columns are `Action` and `Romance`. Its Details section says "Movies were selected for inclusion if they had a known length and had been rated by at least one imdb user," so a rating can rest on very few votes: 11% of the action and romance movies have fewer than 10.
+
+### Exercise 11
+
+Replace the code in that chunk so that it creates `action_romance` from `movies`: keep the movies classified as action or as romance, but not both, add a `genre` column that is `"Action"` or `"Romance"`, and keep only `title`, `year`, `rating`, and `genre`. Print `action_romance`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: action-or-romance-movies-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it creates action_romance from movies: keep the movies classified as action or as romance, but not both, add a genre column that is \"Action\" or \"Romance\", and keep only title, year, rating, and genre. Print action_romance. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: action-or-romance-movies-11-answer
+#| echo: true
+action_romance <- movies |>
+  filter(Action + Romance == 1) |>
+  mutate(genre = if_else(Action == 1, "Action", "Romance")) |>
+  select(title, year, rating, genre)
+
+action_romance
+```
+
+###
+
+The *study population* is all movies in the IMDb database that are either action or romance (but not both), and `action_romance` holds all 8,878 of them. Every one of the 68 movies in `movies_sample` is among them.
+
+### Exercise 12
+
+Delete the line that prints `action_romance`, so that the chunk only creates it. Start a new chunk that shows, for each `genre` in `action_romance`, the number of movies and the mean and standard deviation of `rating`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: action-or-romance-movies-12
+#| echo: false
+learnr2::question(
+  "Delete the line that prints action_romance, so that the chunk only creates it. Start a new chunk that shows, for each genre in action_romance, the number of movies and the mean and standard deviation of rating. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: action-or-romance-movies-12-answer
+#| echo: true
+action_romance |>
+  summarize(n = n(),
+            mean_rating = mean(rating),
+            std_dev = sd(rating),
+            .by = genre)
+```
+
+###
+
+In the population, the 4,467 romance movies average 6.17 stars and the 4,411 action movies 5.25, a difference of almost a full star, so the null hypothesis $H_0: \mu_a - \mu_r = 0$ is false. Failing to reject $H_0$ when in fact $H_0$ is false is called a *Type II error*, and that is the error our test at $\alpha$ = 0.001 made.
+
+### Exercise 13
+
+Replace the code in that chunk with a histogram of `rating` in `action_romance`, with one panel for each `genre`, one above the other. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: action-or-romance-movies-13
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a histogram of rating in action_romance, with one panel for each genre, one above the other. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: action-or-romance-movies-13-answer
+#| echo: true
+#| fig-alt: "Histograms of rating for 8,878 movies, with Action above Romance. Both run from about 1 to 10, but the Romance histogram is narrower and peaks between 6 and 7, while the Action histogram peaks between 5 and 6."
+action_romance |>
+  ggplot(aes(x = rating)) +
+  geom_histogram(binwidth = 0.5) +
+  facet_wrap(~ genre, ncol = 1)
+```
+
+###
+
+Ratings in both genres run from 1 to nearly 10, so the two distributions overlap heavily even though their means differ by almost a star. Choosing a relatively small value of $\alpha$ reduces our chances of rejecting the null hypothesis, and also of committing a Type I Error, but increases the probability of committing a Type II Error.
+
+### Exercise 14
+
+Improve the plot. Add a vertical line at each genre's mean rating. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source of the data and says which movies are shown. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: action-or-romance-movies-14
+#| echo: false
+learnr2::question(
+  "Improve the plot. Add a vertical line at each genre's mean rating. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source of the data and says which movies are shown. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: action-or-romance-movies-14-answer
+#| echo: true
+#| fig-alt: "Histograms of IMDb rating for 8,878 action and romance movies, with Action above Romance and a red line at each genre's mean. Romance movies average 0.93 stars higher, a real difference that the test at alpha = 0.001 failed to detect."
+action_romance |>
+  ggplot(aes(x = rating)) +
+  geom_histogram(binwidth = 0.5) +
+  geom_vline(data = summarize(action_romance, mean_rating = mean(rating), .by = genre),
+             aes(xintercept = mean_rating),
+             color = "red") +
+  facet_wrap(~ genre, ncol = 1) +
+  theme_minimal() +
+  labs(title = "IMDb Ratings of Action and Romance Movies",
+       subtitle = "Romance movies average 0.93 stars higher, a real difference\nthat the test at alpha = 0.001 failed to detect",
+       x = "IMDb Rating (out of 10)",
+       y = "Movies",
+       caption = "Source: IMDb, via the ggplot2movies package.\nAll 8,878 movies classified as action or romance, but not both. Red lines mark means.")
+```
+
+###
+
+Similarly to a criminal trial, there are two possible errors in a hypothesis test: either rejecting $H_0$ when in fact $H_0$ is true, called a *Type I error*, or failing to reject $H_0$ when in fact $H_0$ is false, called a *Type II error*. Another term used for "Type I error" is "false positive," while another term for "Type II error" is "false negative."
+
+## Summary
+
+This tutorial covered [Chapter 9: Hypothesis Testing](https://moderndive.com/v2/09-hypothesis-testing.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You have learned how to state a null and an alternative hypothesis, how to conduct a permutation test and compute a $p$-value, how to decide whether to reject the null hypothesis, and how a test can still reach the wrong conclusion, as one does for IMDb movie ratings.
+
+Another unfortunate consequence of the expanded use of $p$-values and hypothesis testing is a phenomenon known as "p-hacking." p-hacking is the act of "cherry-picking" only results that are "statistically significant" while dismissing those that are not, even if at the expense of the scientific ideas. We as authors much prefer the use of confidence intervals for statistical inference, since in our opinion they are much less prone to large misinterpretation.
+
+For why every test in this tutorial follows the same steps, read Allen Downey's blog post ["There is still only one test"](http://allendowney.blogspot.com/2016/06/there-is-still-only-one-test.html). For six principles of the proper use and interpretation of $p$-values, read the American Statistical Association's ["Statement on Statistical Significance and $P$-Values"](https://www.amstat.org/asa/files/pdfs/P-ValueStatement.pdf).
+
+Many sentences in this tutorial, and its figure, come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two finished plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two finished plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/hypothesis-testing/blob/main/analysis.qmd
+```
+
+###
+
+Every test in this tutorial took the same steps: specify, hypothesize, generate, calculate, and visualize. In a famous blog post, computer scientist Allen Downey called this the "There is only one test" framework, and once you understand it, you can understand *any* hypothesis test.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd. Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/hypothesis-testing/
+```
+
+###
+
+Sometimes inference is not needed: from New York City in 2023, Hawaiian Airlines flew only to Honolulu, while Alaska Airlines flew to seven airports on the West Coast, so their air times do not even overlap. This is what the book calls a "no PhD in Statistics needed" moment, and it is why the book recommends an exploratory data analysis of any sample before running a hypothesis test.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "hypothesis-testing")
+```

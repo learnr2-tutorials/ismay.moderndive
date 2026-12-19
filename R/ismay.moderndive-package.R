@@ -19,6 +19,7 @@
 #'   \item \strong{Multiple Regression} (multiple-regression): Chapter 6 --- dummy variables, interaction and parallel slopes models, fitted values and residuals, partial slopes
 #'   \item \strong{Sampling} (sampling): Chapter 7 --- population and sample, sampling variation, standard error, the Central Limit Theorem, difference in sample proportions, floating-point weights
 #'   \item \strong{Estimation, Confidence Intervals, and Bootstrapping} (confidence-intervals): Chapter 8 --- point and interval estimates, the normal and t distributions, what 95\% confidence means, bootstrap samples, the infer workflow, percentile and standard error intervals, a difference in proportions
+#'   \item \strong{Hypothesis Testing} (hypothesis-testing): Chapter 9 --- null and alternative hypotheses, permutation tests with infer, p-values, significance levels, Welch's t-test, Type I and Type II errors
 #' }
 #'
 #' @section Running Tutorials:

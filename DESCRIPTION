@@ -28,6 +28,7 @@ Imports:
     learnr2
 Suggests:
     fivethirtyeight,
+    ggplot2movies,
     infer,
     ISLR2,
     knitr,
