@@ -28,6 +28,7 @@ Imports:
     learnr2
 Suggests:
     fivethirtyeight,
+    infer,
     ISLR2,
     knitr,
     moderndive,

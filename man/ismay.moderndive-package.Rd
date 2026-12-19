@@ -25,6 +25,7 @@ AI, and submit evidence of each step.
 \item \strong{Simple Linear Regression} (simple-linear-regression): Chapter 5 --- correlation, fitting a regression line, slope and intercept, fitted values and residuals, least squares, confounding, a categorical explanatory variable and offsets from a baseline
 \item \strong{Multiple Regression} (multiple-regression): Chapter 6 --- dummy variables, interaction and parallel slopes models, fitted values and residuals, partial slopes
 \item \strong{Sampling} (sampling): Chapter 7 --- population and sample, sampling variation, standard error, the Central Limit Theorem, difference in sample proportions, floating-point weights
+\item \strong{Estimation, Confidence Intervals, and Bootstrapping} (confidence-intervals): Chapter 8 --- point and interval estimates, the normal and t distributions, what 95\\% confidence means, bootstrap samples, the infer workflow, percentile and standard error intervals, a difference in proportions
 }
 }
 

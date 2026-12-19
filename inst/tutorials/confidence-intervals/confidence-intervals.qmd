@@ -1,0 +1,1116 @@
+---
+title: "Estimation, Confidence Intervals, and Bootstrapping"
+subtitle: "Confidence intervals by theory and by the bootstrap: 95 of 100 intervals capture the mean weight of a bowl of almonds, and an interval that includes zero leaves open whether yawning is contagious."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 8
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(moderndive)
+library(infer)
+knitr::opts_chunk$set(out.width = "90%")
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 8: Estimation, Confidence Intervals, and Bootstrapping](https://moderndive.com/v2/08-confidence-intervals.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You will learn how to build a 95% confidence interval for a population mean from a single sample, first from the theory of the normal and $t$ distributions and then with the bootstrap, what the "95%" in a 95% confidence interval refers to, and how to bootstrap a difference in proportions to ask whether yawning is contagious.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `confidence-intervals`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Estimation, Confidence Intervals, and Bootstrapping"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named confidence-intervals. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Estimation, Confidence Intervals, and Bootstrapping\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+This tutorial introduces methods and techniques that can help us approximate the information of the entire population, such as the population mean weight, by using a single random sample from this population. This undertaking is called *estimation*, and it is central to Statistics and Data Science.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads the **[tidyverse](https://www.tidyverse.org/)**, **[moderndive](https://moderndive.github.io/moderndive/)**, and **[infer](https://infer.tidymodels.org/)**, with `#| message: false` so the startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads the tidyverse, moderndive, and infer, with #| message: false so the startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(moderndive)
+library(infer)
+```
+
+###
+
+The **infer** package is an R package for statistical inference. Just as the **[dplyr](https://dplyr.tidyverse.org/)** package provides functions with verb-like names to perform data wrangling, the **infer** package provides functions with intuitive verb-like names to perform statistical inference, such as constructing confidence intervals or performing hypothesis testing.
+
+## Tying the sampling distribution to estimation
+
+The bowl of chocolate-covered almonds is the population of interest. The parameter of interest is the *population mean* weight of almonds in the bowl, $\mu$.
+
+### Exercise 1
+
+Add a chunk that prints `almonds_sample_100`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-1
+#| echo: false
+learnr2::question(
+  "Add a chunk that prints almonds_sample_100. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-1-answer
+#| echo: true
+almonds_sample_100
+```
+
+###
+
+We took a random sample of 100 almonds' weights and stored it in the **moderndive** package. Its `ID` variable shows the almond chosen from the bowl and its corresponding `weight`, in grams to the nearest tenth, while `replicate`, which is 1 in every row, is left over from drawing the sample.
+
+### Exercise 2
+
+Replace the code in that chunk so that it creates a data frame, `almonds_sample_100`, from `almonds_sample_100` with the grouping removed and without the `replicate` column. Then print `almonds_sample_100`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it creates a data frame, almonds_sample_100, from almonds_sample_100 with the grouping removed and without the replicate column. Then print almonds_sample_100. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-2-answer
+#| echo: true
+almonds_sample_100 <- almonds_sample_100 |>
+  ungroup() |>
+  select(-replicate)
+almonds_sample_100
+```
+
+###
+
+The `# Groups: replicate [1]` line is gone, and only `ID` and `weight` remain. Removing the grouping and the variable `replicate` keeps them from creating clutter when resampling, since a grouped data frame carries its grouping variable into every summary.
+
+### Exercise 3
+
+Delete the line that prints `almonds_sample_100`, so that the chunk only creates it. Start a new chunk that shows every `ID` that appears more than once in `almonds_sample_100`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-3
+#| echo: false
+learnr2::question(
+  "Delete the line that prints almonds_sample_100, so that the chunk only creates it. Start a new chunk that shows every ID that appears more than once in almonds_sample_100. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-3-answer
+#| echo: true
+almonds_sample_100 |>
+  count(ID) |>
+  filter(n > 1)
+```
+
+###
+
+Five almonds appear twice, so this sample of 100 almonds holds only 95 different ones. A scoop from a real bowl cannot pick the same almond twice, so the sample was drawn by computer, with replacement.
+
+### Exercise 4
+
+Replace the code in that chunk so that it calculates the mean and the standard deviation of `weight` in `almonds_sample_100`, and the sample size. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the mean and the standard deviation of weight in almonds_sample_100, and the sample size. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-4-answer
+#| echo: true
+almonds_sample_100 |>
+  summarize(mean_weight = mean(weight),
+            sd_weight = sd(weight),
+            sample_size = n())
+```
+
+###
+
+The *estimator* is the procedure, equation, or method that will be used on a sample to estimate a parameter before the sample has been retrieved. The moment a sample is taken and the equation of a sample mean is applied to this sample, the resulting number, here $\overline{x} = 3.68$ grams, is an *estimate*.
+
+### Exercise 5
+
+`almonds_bowl` holds all 5,000 almonds in the bowl. Replace the code in that chunk so that it calculates the population mean and the population standard deviation of `weight` in `almonds_bowl`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-5
+#| echo: false
+learnr2::question(
+  "almonds_bowl holds all 5,000 almonds in the bowl. Replace the code in that chunk so that it calculates the population mean and the population standard deviation of weight in almonds_bowl. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-5-answer
+#| echo: true
+almonds_bowl |>
+  summarize(population_mean = mean(weight),
+            population_sd = pop_sd(weight))
+```
+
+###
+
+The population mean is $\mu = 3.64$ grams, and the population standard deviation is $\sigma = 0.392$ grams. We keep those numbers for future reference to determine how well our methods of estimation are doing, but in real-life situations we do not have access to the population values and the population mean $\mu$ is unknown.
+
+### Exercise 6
+
+The sample mean follows, approximately, a normal distribution, and 95% of the area under a normal curve lies within 1.96 standard deviations of its mean. Replace the code in that chunk so that it calculates the sample mean of `weight` in `almonds_sample_100` and the lower and upper bounds of a 95% confidence interval for the population mean: the sample mean minus and plus 1.96 standard errors. Use 0.392, the population standard deviation, divided by the square root of the sample size, as the standard error. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-6
+#| echo: false
+learnr2::question(
+  "The sample mean follows, approximately, a normal distribution, and 95% of the area under a normal curve lies within 1.96 standard deviations of its mean. Replace the code in that chunk so that it calculates the sample mean of weight in almonds_sample_100 and the lower and upper bounds of a 95% confidence interval for the population mean: the sample mean minus and plus 1.96 standard errors. Use 0.392, the population standard deviation, divided by the square root of the sample size, as the standard error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-6-answer
+#| echo: true
+almonds_sample_100 |>
+  summarize(sample_mean = mean(weight),
+            lower_bound = sample_mean - 1.96 * 0.392 / sqrt(n()),
+            upper_bound = sample_mean + 1.96 * 0.392 / sqrt(n()))
+```
+
+###
+
+Since 1.96 standard errors were used on the construction of this interval, from 3.61 to 3.76 grams, we call this a 95% confidence interval. Observe how the population mean, $\mu = 3.64$, is part of this interval.
+
+### Exercise 7
+
+In real life, the population standard deviation is unknown too. Replace the code in that chunk so that it uses the sample's own standard deviation in place of 0.392, and 1.98 standard errors in place of 1.96. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-7
+#| echo: false
+learnr2::question(
+  "In real life, the population standard deviation is unknown too. Replace the code in that chunk so that it uses the sample's own standard deviation in place of 0.392, and 1.98 standard errors in place of 1.96. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-7-answer
+#| echo: true
+almonds_sample_100 |>
+  summarize(sample_mean = mean(weight),
+            lower_bound = sample_mean - 1.98 * sd(weight) / sqrt(n()),
+            upper_bound = sample_mean + 1.98 * sd(weight) / sqrt(n()))
+```
+
+###
+
+With the sample standard deviation in place of $\sigma$, the standardized values follow the *$t$ distribution*, whose tails are a little thicker than those of the standard normal, and with $n - 1 = 99$ degrees of freedom, 95% of its area lies within 1.98 standard errors. The interval, from 3.61 to 3.75 grams, is almost the same as before, because with a sample size of 100 the $t$-curve and $z$-curve are almost identical.
+
+### Exercise 8
+
+Replace the code in that chunk with a table of how many standard errors a confidence interval needs, from the standard normal distribution, for confidence levels of 80%, 90%, 95%, and 99%. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a table of how many standard errors a confidence interval needs, from the standard normal distribution, for confidence levels of 80%, 90%, 95%, and 99%. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-8-answer
+#| echo: true
+tibble(confidence_level = c(0.80, 0.90, 0.95, 0.99)) |>
+  mutate(standard_errors = qnorm(1 - (1 - confidence_level) / 2))
+```
+
+###
+
+The more confident you want to be, the larger the number of standard errors you need to use, from 1.28 for 80% to 2.58 for 99%, and the wider your confidence interval becomes. But the narrower a confidence interval is, the more useful it is for practical reasons, so there is a trade-off between the width of a confidence interval and the confidence you want to have.
+
+### Exercise 9
+
+To see what the 95% refers to, repeat the whole procedure on many samples. Replace the code in that chunk so that it sets the seed to 202, so that your samples match ours, and then draws 100 random samples of 100 almonds each from `almonds_bowl`, without replacement, and calculates the mean and the standard deviation of `weight` in each sample. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-9
+#| echo: false
+learnr2::question(
+  "To see what the 95% refers to, repeat the whole procedure on many samples. Replace the code in that chunk so that it sets the seed to 202, so that your samples match ours, and then draws 100 random samples of 100 almonds each from almonds_bowl, without replacement, and calculates the mean and the standard deviation of weight in each sample. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-9-answer
+#| echo: true
+set.seed(202)
+almonds_bowl |>
+  rep_sample_n(size = 100, reps = 100) |>
+  summarize(sample_mean = mean(weight),
+            sample_sd = sd(weight))
+```
+
+###
+
+Each row is a different random sample of 100 almonds, and the sample means range from 3.53 to 3.75 grams. A different sampling function draws different samples, even with the same seed, so your numbers match ours only if your code makes the same draws.
+
+### Exercise 10
+
+Replace the code in that chunk so that it also calculates, for each sample, the lower and upper bounds of its 95% confidence interval, the sample mean minus and plus 1.98 standard errors from the sample's own standard deviation, and a column, `captured`, that is `TRUE` when the interval contains the population mean weight of `almonds_bowl`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it also calculates, for each sample, the lower and upper bounds of its 95% confidence interval, the sample mean minus and plus 1.98 standard errors from the sample's own standard deviation, and a column, captured, that is TRUE when the interval contains the population mean weight of almonds_bowl. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-10-answer
+#| echo: true
+set.seed(202)
+almonds_bowl |>
+  rep_sample_n(size = 100, reps = 100) |>
+  summarize(sample_mean = mean(weight),
+            sample_sd = sd(weight)) |>
+  mutate(lower_bound = sample_mean - 1.98 * sample_sd / sqrt(100),
+         upper_bound = sample_mean + 1.98 * sample_sd / sqrt(100),
+         captured = lower_bound <= mean(almonds_bowl$weight) &
+           upper_bound >= mean(almonds_bowl$weight))
+```
+
+###
+
+Each interval is centered at its sample mean and extends 1.98 standard errors to each side, a quantity called the *margin of error*, which is exactly half the width of the interval. Sample 5's interval, from 3.65 to 3.79 grams, misses $\mu = 3.64$.
+
+### Exercise 11
+
+Replace the code in that chunk so that it counts the intervals that captured the population mean and the intervals that did not. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts the intervals that captured the population mean and the intervals that did not. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-11-answer
+#| echo: true
+set.seed(202)
+almonds_bowl |>
+  rep_sample_n(size = 100, reps = 100) |>
+  summarize(sample_mean = mean(weight),
+            sample_sd = sd(weight)) |>
+  mutate(lower_bound = sample_mean - 1.98 * sample_sd / sqrt(100),
+         upper_bound = sample_mean + 1.98 * sample_sd / sqrt(100),
+         captured = lower_bound <= mean(almonds_bowl$weight) &
+           upper_bound >= mean(almonds_bowl$weight)) |>
+  count(captured)
+```
+
+###
+
+Exactly 95 of the 100 intervals contain the population mean, and 5 do not. If you could construct intervals using this procedure for every possible random sample, then 95% of these intervals would include the population mean and 5% of them would not.
+
+### Exercise 12
+
+Replace the code in that chunk with a plot that draws each of the 100 intervals as a horizontal line, one above another, with a vertical line at the population mean. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-12
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a plot that draws each of the 100 intervals as a horizontal line, one above another, with a vertical line at the population mean. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-12-answer
+#| echo: true
+#| fig-alt: "Plot of 100 horizontal line segments, from lower_bound to upper_bound, stacked by replicate from 1 to 100, with a vertical line near 3.64. Nearly every segment crosses the vertical line, and a few lie entirely to one side of it."
+set.seed(202)
+almonds_bowl |>
+  rep_sample_n(size = 100, reps = 100) |>
+  summarize(sample_mean = mean(weight),
+            sample_sd = sd(weight)) |>
+  mutate(lower_bound = sample_mean - 1.98 * sample_sd / sqrt(100),
+         upper_bound = sample_mean + 1.98 * sample_sd / sqrt(100),
+         captured = lower_bound <= mean(almonds_bowl$weight) &
+           upper_bound >= mean(almonds_bowl$weight)) |>
+  ggplot(aes(x = lower_bound, xend = upper_bound,
+             y = replicate, yend = replicate)) +
+  geom_segment() +
+  geom_vline(xintercept = mean(almonds_bowl$weight))
+```
+
+###
+
+Each line either crosses the vertical line or it does not. The moment a random sample has been attained, the interval constructed either contains the population mean or it does not, and with certainty, there is no longer a chance involved.
+
+### Exercise 13
+
+Improve the plot. Color the intervals by whether they captured the population mean, and label the legend in words. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-13
+#| echo: false
+learnr2::question(
+  "Improve the plot. Color the intervals by whether they captured the population mean, and label the legend in words. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-13-answer
+#| echo: true
+#| fig-alt: "Plot of one hundred 95% confidence intervals for the mean almond weight in grams, drawn as horizontal lines stacked by interval number, with a vertical line at the population mean. 95 of the 100 intervals capture the population mean of 3.64 grams, and the 5 that miss are drawn in a different color."
+set.seed(202)
+almonds_bowl |>
+  rep_sample_n(size = 100, reps = 100) |>
+  summarize(sample_mean = mean(weight),
+            sample_sd = sd(weight)) |>
+  mutate(lower_bound = sample_mean - 1.98 * sample_sd / sqrt(100),
+         upper_bound = sample_mean + 1.98 * sample_sd / sqrt(100),
+         captured = lower_bound <= mean(almonds_bowl$weight) &
+           upper_bound >= mean(almonds_bowl$weight)) |>
+  ggplot(aes(x = lower_bound, xend = upper_bound,
+             y = replicate, yend = replicate, color = captured)) +
+  geom_segment() +
+  geom_vline(xintercept = mean(almonds_bowl$weight)) +
+  scale_color_discrete(labels = c("Missed", "Captured")) +
+  theme_minimal() +
+  labs(title = "One Hundred 95% Confidence Intervals for the Mean Almond Weight",
+       subtitle = "95 of the 100 intervals capture the population mean of 3.64 grams",
+       x = "Mean Weight (grams)",
+       y = "Confidence Interval Number",
+       color = NULL,
+       caption = "Source: ModernDive almond activity, via the moderndive package.\nEach interval comes from a random sample of 100 of the bowl's 5,000 almonds.")
+```
+
+###
+
+The 95% describes the procedure, not any one interval, and in the literature this explanation has been encapsulated in a short-hand version: we are 95% confident that the interval contains the population parameter. For `almonds_sample_100`, we would say: "We are 95% confident that the population mean weight of almonds is between 3.61 and 3.75 grams."
+
+### Exercise 14
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Build confidence intervals for the mean almond weight
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: tying-the-sampling-distribution-to-estimation-14
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Build confidence intervals for the mean almond weight In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+3c8e1f4 (HEAD -> main, origin/main) Build confidence intervals for the mean almond weight
+a41c9f7 Initial commit
+```
+
+###
+
+If the sample size increases, the margin of error decreases proportional to the square root of the sample size. By choosing a larger sample size, four times larger, we produce a confidence interval that is half the width.
+
+## Estimation with the bootstrap
+
+In 1979, Brad Efron published an article introducing a method called the *bootstrap*. A random sample of size $n$ is taken from the population, and this sample is used to find another sample, with replacement, also of size $n$.
+
+### Exercise 1
+
+Start a new chunk that sets the seed to 202 and then draws one sample of 100 almonds from `almonds_sample_100`, with replacement, and counts how many times each `ID` appears, from most to fewest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: estimation-with-the-bootstrap-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that sets the seed to 202 and then draws one sample of 100 almonds from almonds_sample_100, with replacement, and counts how many times each ID appears, from most to fewest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: estimation-with-the-bootstrap-1-answer
+#| echo: true
+set.seed(202)
+almonds_sample_100 |>
+  rep_sample_n(size = 100, replace = TRUE, reps = 1) |>
+  ungroup() |>
+  count(ID, sort = TRUE)
+```
+
+###
+
+This is called *resampling with replacement*, and the resulting sample is called a *bootstrap sample*. Almond 296 was drawn five times, while only 58 different IDs appear at all, so many almonds in the original sample were not chosen.
+
+### Exercise 2
+
+Replace the code in that chunk so that it calculates the mean `weight` of the same bootstrap sample, with the same seed. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: estimation-with-the-bootstrap-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the mean weight of the same bootstrap sample, with the same seed. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: estimation-with-the-bootstrap-2-answer
+#| echo: true
+set.seed(202)
+almonds_sample_100 |>
+  rep_sample_n(size = 100, replace = TRUE, reps = 1) |>
+  summarize(mean_weight = mean(weight))
+```
+
+###
+
+The sample mean of the bootstrap sample, 3.70 grams, is different than the sample mean of the original sample, 3.68 grams. This variation is induced by resampling with replacement, the method for finding the bootstrap sample.
+
+### Exercise 3
+
+Replace the code in that chunk so that it sets the seed to 20 and then draws 1,000 bootstrap samples of 100 almonds each from `almonds_sample_100`, and calculates the mean `weight` of each. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: estimation-with-the-bootstrap-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it sets the seed to 20 and then draws 1,000 bootstrap samples of 100 almonds each from almonds_sample_100, and calculates the mean weight of each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: estimation-with-the-bootstrap-3-answer
+#| echo: true
+set.seed(20)
+almonds_sample_100 |>
+  rep_sample_n(size = 100, replace = TRUE, reps = 1000) |>
+  summarize(mean_weight = mean(weight))
+```
+
+###
+
+These 1,000 means, from 3.58 to 3.78 grams, approximate the *bootstrap distribution of the sample mean*. The bootstrap distribution itself can approximate the *sampling distribution* of the sample mean, with one key difference: we resample from a single sample, the original sample, not from the entire population.
+
+### Exercise 4
+
+Replace the code in that chunk so that it calculates the mean and the standard deviation of those 1,000 bootstrap means. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: estimation-with-the-bootstrap-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the mean and the standard deviation of those 1,000 bootstrap means. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: estimation-with-the-bootstrap-4-answer
+#| echo: true
+set.seed(20)
+almonds_sample_100 |>
+  rep_sample_n(size = 100, replace = TRUE, reps = 1000) |>
+  summarize(mean_weight = mean(weight)) |>
+  summarize(mean_of_means = mean(mean_weight),
+            sd_of_means = sd(mean_weight))
+```
+
+###
+
+The bootstrap means center on 3.68 grams, the mean of the original sample, not on the population mean of 3.64, because every bootstrap sample comes from the original sample. Their standard deviation, 0.0357 grams, estimates the standard error of the sample mean, close to the 0.0362 we get by dividing the sample's standard deviation, 0.362, by $\sqrt{100}$.
+
+### Exercise 5
+
+Replace the code in that chunk so that it sets the seed to 20 and then creates a data frame, `bootstrap_means`, with 1,000 bootstrap means of `weight` from `almonds_sample_100`, using the three steps of the **infer** workflow: specify the variable, generate the bootstrap samples, and calculate the mean of each. Then print `bootstrap_means`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: estimation-with-the-bootstrap-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it sets the seed to 20 and then creates a data frame, bootstrap_means, with 1,000 bootstrap means of weight from almonds_sample_100, using the three steps of the infer workflow: specify the variable, generate the bootstrap samples, and calculate the mean of each. Then print bootstrap_means. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: estimation-with-the-bootstrap-5-answer
+#| echo: true
+set.seed(20)
+bootstrap_means <- almonds_sample_100 |>
+  specify(response = weight) |>
+  generate(reps = 1000, type = "bootstrap") |>
+  calculate(stat = "mean")
+bootstrap_means
+```
+
+###
+
+With the same seed, the **infer** workflow produces the same 1,000 means as before, now in a column called `stat`. The `Response: weight (numeric)` line is *meta-data*, which the specify step adds without changing the data itself.
+
+![](images/fig-infer-workflow-ci.png){width=80% fig-alt="Flowchart of a confidence interval in infer: specify variables, then generate data via bootstrapping and calculate a statistic, inside a box marked Repeat, then visualize, with the functions specify(), generate(), calculate(), and visualize() written below."}
+
+### Exercise 6
+
+Delete the line that prints `bootstrap_means`, so that the chunk only creates it. Start a new chunk that calculates, from `bootstrap_means`, a 95% confidence interval for the population mean by the percentile method, which keeps the middle 95% of the bootstrap means. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: estimation-with-the-bootstrap-6
+#| echo: false
+learnr2::question(
+  "Delete the line that prints bootstrap_means, so that the chunk only creates it. Start a new chunk that calculates, from bootstrap_means, a 95% confidence interval for the population mean by the percentile method, which keeps the middle 95% of the bootstrap means. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: estimation-with-the-bootstrap-6-answer
+#| echo: true
+bootstrap_means |>
+  get_confidence_interval(level = 0.95, type = "percentile")
+```
+
+###
+
+The percentile method for constructing 95% confidence intervals sets the lower endpoint of the confidence interval at the 2.5th percentile of `bootstrap_means` and similarly sets the upper endpoint at the 97.5th percentile. This interval, from 3.61 to 3.76 grams, contains the population mean of 3.64.
+
+### Exercise 7
+
+Replace the code in that chunk so that it calculates a 95% confidence interval by the standard error method instead: the mean of `almonds_sample_100` minus and plus 1.96 times the standard deviation of the bootstrap means. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: estimation-with-the-bootstrap-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates a 95% confidence interval by the standard error method instead: the mean of almonds_sample_100 minus and plus 1.96 times the standard deviation of the bootstrap means. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: estimation-with-the-bootstrap-7-answer
+#| echo: true
+bootstrap_means |>
+  get_confidence_interval(level = 0.95, type = "se",
+                          point_estimate = mean(almonds_sample_100$weight))
+```
+
+###
+
+Because we are using bootstrap samples to construct these intervals, we call the percentile and standard error methods simulation-based methods. The standard error interval, from 3.61 to 3.75 grams, nearly matches both the percentile interval and the theory-based interval, each from 3.61 to 3.76.
+
+### Exercise 8
+
+In an episode of the US show *Mythbusters*, the hosts conducted an experiment to answer the question "Is yawning contagious?" Start a new chunk that prints `mythbusters_yawn`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: estimation-with-the-bootstrap-8
+#| echo: false
+learnr2::question(
+  "In an episode of the US show Mythbusters, the hosts conducted an experiment to answer the question \"Is yawning contagious?\" Start a new chunk that prints mythbusters_yawn. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: estimation-with-the-bootstrap-8-answer
+#| echo: true
+mythbusters_yawn
+```
+
+###
+
+Fifty adult participants who thought they were being considered for an appearance on the show were interviewed by a show recruiter, who either yawned or did not. `group` is a binary *treatment* variable, `"seed"` for participants exposed to yawning and `"control"` for those who were not, and `yawn` is a binary *response* variable indicating whether the participant ultimately yawned.
+
+### Exercise 9
+
+In the R Terminal, run `?moderndive::mythbusters_yawn`. Copy and paste the Description section.
+
+```{r}
+#| label: estimation-with-the-bootstrap-9
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?moderndive::mythbusters_yawn. Copy and paste the Description section.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     From a study on whether yawning is contagious
+     <https://www.imdb.com/title/tt0768479/>. The data here was derived
+     from the final proportions of yawns given in the show.
+```
+
+###
+
+The show reported only the proportion who yawned in each group, so the 50 rows were rebuilt from those proportions, which is all that an analysis of the two groups' proportions needs. The *Mythbusters* did not say how they recruited participants, so only for the purposes of this case study, we'll *assume* that the 50 participants are a representative sample of all Americans.
+
+### Exercise 10
+
+Replace the code in that chunk so that it shows, for each `group`, the number of participants, the number who yawned, and the proportion who yawned. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: estimation-with-the-bootstrap-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows, for each group, the number of participants, the number who yawned, and the proportion who yawned. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: estimation-with-the-bootstrap-10-answer
+#| echo: true
+mythbusters_yawn |>
+  summarize(participants = n(),
+            yawned = sum(yawn == "yes"),
+            prop_yawned = mean(yawn == "yes"),
+            .by = group)
+```
+
+###
+
+Out of the 34 people who were exposed to yawning, 10/34 = 29.4% did yawn, and 4/16 = 25% of the 16 who were not exposed did. The point estimate is the *difference in sample proportions*, $\widehat{p}_{seed} - \widehat{p}_{control} = 0.294 - 0.25 = 0.044$, so the participants who were exposed to yawning yawned 4.4 percentage points more often.
+
+### Exercise 11
+
+Replace the code in that chunk so that it sets the seed to 76 and then creates a data frame, `bootstrap_distribution_yawning`, with 1,000 bootstrap differences in the proportion who yawned (a `yawn` of `"yes"`), the `"seed"` group minus the `"control"` group. Then print `bootstrap_distribution_yawning`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: estimation-with-the-bootstrap-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it sets the seed to 76 and then creates a data frame, bootstrap_distribution_yawning, with 1,000 bootstrap differences in the proportion who yawned (a yawn of \"yes\"), the \"seed\" group minus the \"control\" group. Then print bootstrap_distribution_yawning. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: estimation-with-the-bootstrap-11-answer
+#| echo: true
+set.seed(76)
+bootstrap_distribution_yawning <- mythbusters_yawn |>
+  specify(formula = yawn ~ group, success = "yes") |>
+  generate(reps = 1000, type = "bootstrap") |>
+  calculate(stat = "diff in props", order = c("seed", "control"))
+bootstrap_distribution_yawning
+```
+
+###
+
+In the **infer** package, bootstrapping with multiple variables means that each *row* is potentially resampled, so each participant's `group` and `yawn` stay together. The order of the subtraction does not matter, so long as you stay consistent throughout your analysis and tailor your interpretations accordingly.
+
+### Exercise 12
+
+Delete the line that prints `bootstrap_distribution_yawning`, so that the chunk only creates it. Start a new chunk that calculates a 95% confidence interval for the difference by the percentile method. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: estimation-with-the-bootstrap-12
+#| echo: false
+learnr2::question(
+  "Delete the line that prints bootstrap_distribution_yawning, so that the chunk only creates it. Start a new chunk that calculates a 95% confidence interval for the difference by the percentile method. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: estimation-with-the-bootstrap-12-answer
+#| echo: true
+bootstrap_distribution_yawning |>
+  get_confidence_interval(level = 0.95, type = "percentile")
+```
+
+###
+
+We're 95% "confident" that the true difference in proportions $p_{seed} - p_{control}$ is between -0.237 and 0.302. Since the 95% confidence interval includes 0, we cannot conclusively say if either proportion is larger.
+
+### Exercise 13
+
+Replace the code in that chunk with a histogram of the 1,000 bootstrap differences, with the 95% percentile interval shaded and a vertical line at zero. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: estimation-with-the-bootstrap-13
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a histogram of the 1,000 bootstrap differences, with the 95% percentile interval shaded and a vertical line at zero. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: estimation-with-the-bootstrap-13-answer
+#| echo: true
+#| fig-alt: "Histogram of 1,000 bootstrap values of stat, titled Simulation-Based Bootstrap Distribution, with the middle 95%, from about -0.24 to 0.30, shaded and a vertical line at 0. The histogram is roughly bell-shaped, with its tallest bar just above 0."
+bootstrap_distribution_yawning |>
+  visualize() +
+  shade_confidence_interval(
+    endpoints = get_confidence_interval(bootstrap_distribution_yawning,
+                                        level = 0.95, type = "percentile")
+  ) +
+  geom_vline(xintercept = 0)
+```
+
+###
+
+Of our 1,000 bootstrap resamples with replacement, sometimes $\widehat{p}_{seed}$ was higher and thus those exposed to yawning yawned themselves more often. At other times, the reverse happened.
+
+### Exercise 14
+
+Improve the plot. Show the differences as percentages. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: estimation-with-the-bootstrap-14
+#| echo: false
+learnr2::question(
+  "Improve the plot. Show the differences as percentages. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: estimation-with-the-bootstrap-14-answer
+#| echo: true
+#| fig-alt: "Histogram of the difference in the proportion who yawned, seed group minus control group, across 1,000 bootstrap samples, with the 95% confidence interval from -24% to 30% shaded and a vertical line at 0%. The interval includes zero, so the data cannot show that yawning is contagious."
+bootstrap_distribution_yawning |>
+  visualize() +
+  shade_confidence_interval(
+    endpoints = get_confidence_interval(bootstrap_distribution_yawning,
+                                        level = 0.95, type = "percentile")
+  ) +
+  geom_vline(xintercept = 0) +
+  scale_x_continuous(labels = scales::label_percent()) +
+  theme_minimal() +
+  labs(title = "Bootstrap Distribution of the Difference in Yawning",
+       subtitle = "The 95% confidence interval, from -24% to 30%, includes zero,\nso the data cannot show that yawning is contagious",
+       x = "Proportion Who Yawned, Seed Group Minus Control Group",
+       y = "Bootstrap Samples",
+       caption = "Source: Mythbusters, via the moderndive package.\n1,000 bootstrap samples of the 50 participants.")
+```
+
+###
+
+Had the 95% confidence interval been entirely above zero, we'd have evidence suggesting those exposed to yawning do yawn more often. With only 50 participants, this interval is about 54 percentage points wide, far too wide to settle the question.
+
+## Summary
+
+This tutorial covered [Chapter 8: Estimation, Confidence Intervals, and Bootstrapping](https://moderndive.com/v2/08-confidence-intervals.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You have learned how to build a 95% confidence interval for a population mean from a single sample, first from the theory of the normal and $t$ distributions and then with the bootstrap, what the "95%" in a 95% confidence interval refers to, and how to bootstrap a difference in proportions to ask whether yawning is contagious.
+
+The method to construct 95% confidence intervals guarantees that in the long-run for 95% of the possible samples, the intervals determined will include the population mean. When working with skewed distributions, small sample sizes, estimators of parameters other than $\mu$ (such as the median), or the estimation of the standard error when there are no formulas to obtain them, many advanced bootstrap methods would be preferred over the theory-based approach.
+
+For the bootstrap's origin, read Brad Efron's 1979 article, "[Bootstrap Methods: Another Look at the Jackknife](https://doi.org/10.1214/aos/1176344552)." For more examples of the **infer** workflow, see the [example analyses](https://infer.tidymodels.org/articles/) on the package's website.
+
+Many sentences in this tutorial, and its figure, come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two finished plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two finished plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/confidence-intervals/blob/main/analysis.qmd
+```
+
+###
+
+During the 1980s and 1990s, many theoretical and empirical results were presented showing that bootstrapping was at least as good if not better than existent methods, when the goal was to estimate the standard error of an estimator or find the confidence intervals of a parameter. With the continuous improvement of computing power and speed, and the advantages of having ready-to-use statistical software for its implementation, the use of the bootstrap has become more and more popular in many fields.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/confidence-intervals/
+```
+
+###
+
+The bootstrap percentile method can be implemented for any other parameter beyond the population mean, such as the median, as long as all the information needed can be extracted from each bootstrap sample. With the theory-based approach, building confidence intervals for other parameters becomes more complicated or even unfeasible.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "confidence-intervals")
+```

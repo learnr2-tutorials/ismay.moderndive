@@ -1,5 +1,8 @@
 # ismay.moderndive (development version)
 
+* Added the tutorial for Chapter 8, *Estimation, Confidence Intervals, and
+  Bootstrapping* (`confidence-intervals`).
+
 * Added the tutorial for Chapter 7, *Sampling* (`sampling`).
 
 * Added the tutorial for Chapter 2, *Data Visualization* (`data-

@@ -63,7 +63,9 @@ Each chapter's tutorial:
 - **A data frame the book builds** (such as `UN_data_ch5`) is built in a data chunk of
   its own, refined while it is the last chunk, then left alone: "Delete the line that
   prints it, so that the chunk only creates it. Start a new chunk that …". The setup
-  chunk builds the same object under the same name.
+  chunk may build the same object under the same name, unless an exercise shows the
+  object before it is built, as in `confidence-intervals`, where the student first
+  prints the package's `almonds_sample_100` and then overwrites it.
 - **Coefficients are rounded**, as the style rules' table asks for their standard
   errors: usually `lm(...) |> coef() |> round(3)`, with the rounding stated in the
   prompt. (`simple-linear-regression` still shows unrounded coefficients: *not yet
@@ -114,6 +116,11 @@ gap that is not yet fixed *not yet done*.
   §4, which pictures one working chunk ending in one plot per topic). Chapter 2 teaches
   five named graphs on four datasets, so each topic polishes one plot, keeps it, and
   starts a new chunk for the next. The finished page has four plots.
+- **Our own alt text for a book figure** (guide §6, *Alt text*) when the book's describes
+  something the image does not show, as for `fig-infer-workflow-ci`, whose alt text names
+  a `get_ci` step that is not in the picture.
+- **`almonds_sample_100` holds 95 different almonds, not 100.** Five IDs appear twice,
+  so it was drawn with replacement. `confidence-intervals` has students find this.
 - **A book figure's file may shorten the book's label** (guide §7, *The book's
   figures*), when the full label would take a package path over 100 bytes:
   `fig-causal-graph.png` for `fig-moderndive-figure-causal-graph`. It keeps the `fig-`
