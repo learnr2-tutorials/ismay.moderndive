@@ -125,6 +125,13 @@ Each is listed here when it is added.
   action-versus-romance IMDb test (p = 0.004, which does not reject at α
   = 0.001), then examines the full `movies` population and finds a real
   difference that the test missed: a Type II error.
+- *Inference for Regression* (“inference-for-regression”). Chapter 10:
+  confidence intervals, $`p`$-values, and LINE residual checks for
+  regression, by theory and by simulation. The Old Faithful topic finds
+  that none of 1,000 shuffled slopes comes near the observed 0.371
+  minutes of waiting per second of eruption; the coffee-quality topic
+  finds that continent of origin is significant in the regression table
+  but not in a permutation test.
 - *Tell Your Story with Data* (“tell-your-story”). Chapter 11: two case
   studies that run the whole pipeline. Seattle house prices go through a
   log10 transformation and an interaction model to a prediction in

@@ -53,6 +53,12 @@ using AI, and submit evidence of each step.
   alternative hypotheses, permutation tests with infer, p-values,
   significance levels, Welch's t-test, Type I and Type II errors
 
+- **Inference for Regression** (inference-for-regression): Chapter 10 —
+  regression tables, standard errors and confidence intervals for
+  slopes, LINE conditions and residual diagnostics, bootstrap and
+  permutation inference for simple and multiple regression, model
+  comparison with ANOVA
+
 - **Tell Your Story with Data** (tell-your-story): Chapter 11 — log10
   transformations, interaction and parallel slopes models, prediction,
   time series, permutation test, data storytelling
