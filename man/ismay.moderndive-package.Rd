@@ -18,6 +18,7 @@ AI, and submit evidence of each step.
 \section{Tutorials}{
 
 \itemize{
+\item \strong{Getting Started with Data in R} (getting-started): Chapter 1 --- data frames, observations and variables, data types, quantitative and categorical variables, missing values, identification and measurement variables, help files
 }
 }
 

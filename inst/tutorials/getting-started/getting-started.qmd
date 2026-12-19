@@ -1,0 +1,986 @@
+---
+title: "Getting Started with Data in R"
+subtitle: "Data frames, observations, and variables: the days in 2023 when hundreds of New York flights were canceled, and the airports a domestic table places in Europe."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 1
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(nycflights23)
+library(knitr)
+knitr::opts_chunk$set(out.width = "90%")
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 1: Getting Started with Data in R](https://moderndive.com/v2/01-getting-started.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You will learn what a data frame is, how its rows are observations and its columns are variables, how to tell quantitative variables from categorical ones and identification variables from measurement ones, and what missing values reveal about canceled flights.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `getting-started`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Getting Started with Data in R"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named getting-started. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Getting Started with Data in R\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Data comes to us in a variety of formats, from pictures to text to numbers. This tutorial focuses on datasets saved in "spreadsheet"-type format, which R calls *data frames*, probably the most common way data are collected and saved in many fields.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads the **[tidyverse](https://www.tidyverse.org/)**, **[nycflights23](https://moderndive.github.io/nycflights23/)**, and **[knitr](https://yihui.org/knitr/)**, with `#| message: false` so the startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads the tidyverse, nycflights23, and knitr, with #| message: false so the startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(nycflights23)
+library(knitr)
+```
+
+###
+
+R packages extend the functionality of R by providing additional functions, data, and documentation. **nycflights23** provides data, five data frames about flights from New York City in 2023, and **knitr** provides functions, including one that prints a data frame as a formatted table.
+
+## The flights data frame
+
+Many of us have flown on airplanes or know someone who has. The **nycflights23** package holds data on all domestic flights departing from one of New York City's three main airports in 2023: Newark Liberty International (EWR), John F. Kennedy International (JFK), and LaGuardia Airport (LGA).
+
+### Exercise 1
+
+Add a chunk that prints `flights`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-flights-data-frame-1
+#| echo: false
+learnr2::question(
+  "Add a chunk that prints flights. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-flights-data-frame-1-answer
+#| echo: true
+flights
+```
+
+###
+
+A `tibble` is a specific kind of data frame in R. This one has 435,352 rows corresponding to different *observations*, here each a flight, and 19 columns corresponding to 19 *variables* describing each observation.
+
+### Exercise 2
+
+Replace the code in that chunk so that it shows every variable in `flights`, with its type and its first few values. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-flights-data-frame-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows every variable in flights, with its type and its first few values. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-flights-data-frame-2-answer
+#| echo: true
+glimpse(flights)
+```
+
+###
+
+The *data type* of each variable is given immediately after its name inside `< >`. Here, `int` and `dbl` refer to "integer" and "double," which are computer coding terminology for quantitative/numerical variables, and `chr` refers to "character," which is computer terminology for text data.
+
+### Exercise 3
+
+Replace the code in that chunk so that it counts the flights by each `carrier`, from most to fewest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-flights-data-frame-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts the flights by each carrier, from most to fewest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-flights-data-frame-3-answer
+#| echo: true
+flights |>
+  count(carrier, sort = TRUE)
+```
+
+###
+
+In most forms, text data, such as the `carrier` or `origin` of a flight, are *categorical* variables. Fourteen carriers flew from New York in 2023, from YX, with 88,785 flights, down to MQ, with 357.
+
+### Exercise 4
+
+`airlines` is the data frame that matches each carrier code to an airline's name. Replace the code in that chunk so that it shows `airlines` as a formatted table. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-flights-data-frame-4
+#| echo: false
+learnr2::question(
+  "airlines is the data frame that matches each carrier code to an airline's name. Replace the code in that chunk so that it shows airlines as a formatted table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-flights-data-frame-4-answer
+#| echo: true
+kable(airlines)
+```
+
+###
+
+The codes are two-letter International Air Transport Association (IATA) airline codes, also known as carrier codes, so YX, the busiest carrier from New York, is Republic Airline. In a rendered document, a formatted table is much more legible and reader-friendly than a printed data frame.
+
+### Exercise 5
+
+Replace the code in that chunk so that it calculates the mean and the median of `dep_delay`, the departure delay in minutes. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-flights-data-frame-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the mean and the median of dep_delay, the departure delay in minutes. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-flights-data-frame-5-answer
+#| echo: true
+flights |>
+  summarize(mean_delay = mean(dep_delay, na.rm = TRUE),
+            median_delay = median(dep_delay, na.rm = TRUE))
+```
+
+###
+
+`dep_delay` is a *quantitative* variable, numerical in nature. Its help page says "Negative times represent early departures/arrivals," so the median flight left 2 minutes early, while a few very long delays pull the mean up to 13.8 minutes.
+
+### Exercise 6
+
+Replace the code in that chunk with a histogram of `dep_delay`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-flights-data-frame-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a histogram of dep_delay. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-flights-data-frame-6-answer
+#| echo: true
+#| fig-alt: "Histogram of dep_delay. Nearly all flights fall in one tall bar near zero minutes, a few short bars trail off to the right, and the x-axis stretches past 1,500 minutes."
+flights |>
+  ggplot(aes(x = dep_delay)) +
+  geom_histogram()
+```
+
+###
+
+Our histogram comes with a *message*, about the number of bins, and a *warning*, that 10,738 rows were removed. Think of warnings as a yellow traffic light: everything is working fine, but watch out/pay attention.
+
+### Exercise 7
+
+Replace the code in that chunk so that it counts the missing values in each column of `flights`, with one row per column. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-flights-data-frame-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts the missing values in each column of flights, with one row per column. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-flights-data-frame-7-answer
+#| echo: true
+flights |>
+  summarize(across(everything(), \(x) sum(is.na(x)))) |>
+  pivot_longer(everything(), names_to = "variable", values_to = "n_missing")
+```
+
+###
+
+`dep_time` and `dep_delay` are missing for the same 10,738 flights, the rows left out of your histogram: a flight with no departure time never departed, because it was canceled. Another 1,796 flights departed but have no `arr_delay`.
+
+### Exercise 8
+
+Replace the code in that chunk so that it shows, for each `month`, the number of flights, the number canceled, and the proportion canceled. Count a flight as canceled when its `dep_time` is missing. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-flights-data-frame-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows, for each month, the number of flights, the number canceled, and the proportion canceled. Count a flight as canceled when its dep_time is missing. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-flights-data-frame-8-answer
+#| echo: true
+flights |>
+  summarize(n_flights = n(),
+            n_canceled = sum(is.na(dep_time)),
+            prop_canceled = n_canceled / n_flights,
+            .by = month)
+```
+
+###
+
+July was the worst month, with 3,144 of 36,211 flights canceled, almost 9%. November was the best, with only 21.
+
+### Exercise 9
+
+Replace the code in that chunk so that it shows the five days of 2023 with the most canceled flights. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-flights-data-frame-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows the five days of 2023 with the most canceled flights. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-flights-data-frame-9-answer
+#| echo: true
+flights |>
+  summarize(n_canceled = sum(is.na(dep_time)), .by = c(month, day)) |>
+  slice_max(n_canceled, n = 5)
+```
+
+###
+
+The package's `weather` data frame holds hourly meteorological data for each of the three NYC airports, and it records less than a quarter inch of rain at each of them on June 26 and on June 27. Rain in New York does not explain the 984 flights canceled on those two days.
+
+### Exercise 10
+
+Replace the code in that chunk with a line plot of the number of canceled flights on each day of 2023. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-flights-data-frame-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a line plot of the number of canceled flights on each day of 2023. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-flights-data-frame-10-answer
+#| echo: true
+#| fig-alt: "Line plot of n_canceled, the number of canceled flights, against date for every day of 2023. The line stays near zero on most days, with tall spikes, the highest above 500, in late June, July, and September."
+flights |>
+  mutate(date = make_date(year, month, day)) |>
+  summarize(n_canceled = sum(is.na(dep_time)), .by = date) |>
+  ggplot(aes(x = date, y = n_canceled)) +
+  geom_line()
+```
+
+###
+
+Most days had only a few cancellations: the median day had 5, and 48 days had none. To plot by day, the code first built a date from `year`, `month`, and `day`, but the book leaves dates and times to other data science books like [*R for Data Science*](https://r4ds.hadley.nz/datetimes.html).
+
+### Exercise 11
+
+Improve the plot. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-flights-data-frame-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-flights-data-frame-11-answer
+#| echo: true
+#| fig-alt: "Line plot of the number of canceled flights from New York City airports on each day of 2023. Most days saw only a handful of cancellations, but a few summer days saw hundreds, with the highest spikes in late June and July."
+flights |>
+  mutate(date = make_date(year, month, day)) |>
+  summarize(n_canceled = sum(is.na(dep_time)), .by = date) |>
+  ggplot(aes(x = date, y = n_canceled)) +
+  geom_line() +
+  theme_minimal() +
+  labs(title = "Canceled Flights from New York City Airports, 2023",
+       subtitle = "Most days saw only a handful of cancellations, but a few summer days saw hundreds",
+       x = "Date",
+       y = "Canceled Flights",
+       caption = "Source: Bureau of Transportation Statistics, via the nycflights23 package")
+```
+
+###
+
+Canceled flights stay in `flights` as rows with missing departure and arrival times. A data frame that dropped them would make 2023 look like a better year for travelers than it was.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Explore canceled flights
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: the-flights-data-frame-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Explore canceled flights In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+5d1e8a2 (HEAD -> main, origin/main) Explore canceled flights
+a41c9f7 Initial commit
+```
+
+###
+
+The package's `planes` data frame holds information about each of the 4,840 physical aircraft used. Its help page warns, "American Airways (AA) and Envoy Air (MQ) report fleet numbers rather than tail numbers so can't be matched."
+
+## Identification and measurement variables
+
+There is a subtle difference between the kinds of variables that you will encounter in data frames. There are *identification variables* and *measurement variables*, and the `airports` data frame has both.
+
+### Exercise 1
+
+Start a new chunk that prints `airports`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: identification-and-measurement-variables-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that prints airports. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: identification-and-measurement-variables-1-answer
+#| echo: true
+airports
+```
+
+###
+
+`airports` holds the names, codes, and locations of 1,255 domestic destinations. You can identify the *observational unit*, here an airport, by determining what "thing" is being measured or described by each of the variables.
+
+### Exercise 2
+
+Replace the code in that chunk so that it shows every variable in `airports`, with its type and its first few values. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: identification-and-measurement-variables-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows every variable in airports, with its type and its first few values. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: identification-and-measurement-variables-2-answer
+#| echo: true
+glimpse(airports)
+```
+
+###
+
+The variables `faa` and `name` are *identification variables* that uniquely identify each airport. The remaining variables (`lat`, `lon`, `alt`, `tz`, `dst`, `tzone`) are often called *measurement* or *characteristic* variables: variables that describe properties of each observational unit.
+
+### Exercise 3
+
+In the R Terminal, run `?nycflights23::airports`. Copy and paste the Format section.
+
+```{r}
+#| label: identification-and-measurement-variables-3
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?nycflights23::airports. Copy and paste the Format section.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Format:
+
+     A data frame with columns:
+
+     faa FAA airport code.
+
+     name Usual name of the airport.
+
+     lat, lon Location of airport.
+
+     alt Altitude, in feet.
+
+     tz Timezone offset from GMT/UTC.
+
+     dst Daylight savings time zone. A = Standard US DST: starts on the
+          second Sunday of March, ends on the first Sunday of November.
+          U = unknown. N = no dst.
+
+     tzone IANA time zone, as determined by GeoNames webservice.
+```
+
+###
+
+The help page gives [OpenFlights](https://openflights.org/) as the source of `airports`, while `flights` comes from the Bureau of Transportation Statistics. If you have questions about a function or data frame included in an R package, you should get in the habit of consulting the help file right away.
+
+### Exercise 4
+
+Replace the code in that chunk so that it shows every `faa` code that appears more than once in `airports`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: identification-and-measurement-variables-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows every faa code that appears more than once in airports. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: identification-and-measurement-variables-4-answer
+#| echo: true
+airports |>
+  count(faa) |>
+  filter(n > 1)
+```
+
+###
+
+No code appears twice, because `faa` provides the airport's unique FAA code. While it is not an absolute rule, for organizational purposes it is considered good practice to have your identification variables in the leftmost columns of your data frame.
+
+### Exercise 5
+
+Replace the code in that chunk so that it shows every `name` that appears more than once in `airports`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: identification-and-measurement-variables-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows every name that appears more than once in airports. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: identification-and-measurement-variables-5-answer
+#| echo: true
+airports |>
+  count(name) |>
+  filter(n > 1)
+```
+
+###
+
+Three airports are named Capital City Airport and two are named Lawrence Municipal Airport. So `name`, unlike `faa`, does not uniquely identify each airport.
+
+### Exercise 6
+
+Replace the code in that chunk so that it shows the full rows of the airports whose `name` appears more than once. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: identification-and-measurement-variables-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows the full rows of the airports whose name appears more than once. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: identification-and-measurement-variables-6-answer
+#| echo: true
+airports |>
+  filter(n() > 1, .by = name)
+```
+
+###
+
+The three Capital City Airports, FFT, HAR, and LAN, serve three state capitals: Frankfort, Kentucky, Harrisburg, Pennsylvania, and Lansing, Michigan. Sometimes a single variable might not be enough to uniquely identify each observational unit: combinations of variables might be needed, such as `name` with `lat` and `lon`.
+
+### Exercise 7
+
+Replace the code in that chunk so that it counts the airports in each `tzone`, from most to fewest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: identification-and-measurement-variables-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts the airports in each tzone, from most to fewest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: identification-and-measurement-variables-7-answer
+#| echo: true
+airports |>
+  count(tzone, sort = TRUE)
+```
+
+###
+
+`tzone` is a categorical measurement variable, and 119 airports have no value for it. One airport is in the `Europe/Budapest` time zone, an odd place for a domestic destination.
+
+### Exercise 8
+
+Replace the code in that chunk so that it calculates the minimum, median, and maximum of `alt`, the altitude in feet. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: identification-and-measurement-variables-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the minimum, median, and maximum of alt, the altitude in feet. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: identification-and-measurement-variables-8-answer
+#| echo: true
+airports |>
+  summarize(min_alt = min(alt),
+            median_alt = median(alt),
+            max_alt = max(alt))
+```
+
+###
+
+The lowest airport, at -115 feet, is Jacqueline Cochran Regional Airport in California's Coachella Valley, which lies below sea level. The highest, at 9,070 feet, is Telluride Regional Airport in Colorado.
+
+### Exercise 9
+
+Replace the code in that chunk with a scatterplot of `lat` against `lon`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: identification-and-measurement-variables-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a scatterplot of lat against lon. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: identification-and-measurement-variables-9-answer
+#| echo: true
+#| fig-alt: "Scatterplot of lat against lon for every airport. The points form a rough map of the United States squeezed into the left side of the plot, and three lone points sit far to the right, at positive longitudes."
+airports |>
+  ggplot(aes(x = lon, y = lat)) +
+  geom_point()
+```
+
+###
+
+With longitude on the x-axis and latitude on the y-axis, a scatterplot becomes a rough map: the lower 48 states, Alaska above them, and Hawaii and Puerto Rico below. Three points sit far to the right, at positive longitudes, east of the prime meridian.
+
+### Exercise 10
+
+Replace the code in that chunk so that it shows every airport with a positive `lon`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: identification-and-measurement-variables-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows every airport with a positive lon. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: identification-and-measurement-variables-10-answer
+#| echo: true
+airports |>
+  filter(lon > 0)
+```
+
+###
+
+Oryol Yuzhny Airport is in Russia and Taszár Air Base in Hungary, so neither belongs in a table of domestic destinations. Eareckson Air Station is American, on Shemya Island in Alaska's Aleutians, but it lies past the 180th meridian, where longitudes turn positive.
+
+### Exercise 11
+
+Replace the code in that chunk so that it adds a column, `served`, that is `TRUE` when an airport's `faa` code appears as a `dest` in `flights`, and then counts the airports with each value of `served`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: identification-and-measurement-variables-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it adds a column, served, that is TRUE when an airport's faa code appears as a dest in flights, and then counts the airports with each value of served. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: identification-and-measurement-variables-11-answer
+#| echo: true
+airports |>
+  mutate(served = faa %in% flights$dest) |>
+  count(served)
+```
+
+###
+
+Flights from New York reached 118 of the 1,255 airports. To find them, the `$` operator extracted a single variable, `dest`, from `flights`, as a vector of 435,352 destination codes.
+
+### Exercise 12
+
+Replace the code in that chunk with a scatterplot of `lat` against `lon`, colored by `served`, leaving out the three airports with positive longitudes. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: identification-and-measurement-variables-12
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a scatterplot of lat against lon, colored by served, leaving out the three airports with positive longitudes. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: identification-and-measurement-variables-12-answer
+#| echo: true
+#| fig-alt: "Scatterplot of lat against lon for 1,252 airports, colored by served, FALSE or TRUE. The points now form a map of the United States, with Alaska at the upper left, and the served airports are scattered among the far more numerous airports that are not served."
+airports |>
+  filter(lon < 0) |>
+  mutate(served = faa %in% flights$dest) |>
+  ggplot(aes(x = lon, y = lat, color = served)) +
+  geom_point()
+```
+
+###
+
+Leaving out 3 of 1,255 airports lets the rest fill the plot. Served airports reach from Anchorage and Honolulu to Puerto Rico and the US Virgin Islands, but Anchorage is the only one of Alaska's more than 170 airports with flights from New York.
+
+### Exercise 13
+
+Improve the plot. Make the points partly transparent, draw the served airports on top, and label the legend in words. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source and says which airports are left out. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: identification-and-measurement-variables-13
+#| echo: false
+learnr2::question(
+  "Improve the plot. Make the points partly transparent, draw the served airports on top, and label the legend in words. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source and says which airports are left out. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: identification-and-measurement-variables-13-answer
+#| echo: true
+#| fig-alt: "Scatterplot of latitude against longitude for 1,252 airports, with airports served from New York in one color, drawn on top, and the rest in another. Flights from New York reached 118 of these 1,252 airports in 2023."
+airports |>
+  filter(lon < 0) |>
+  mutate(served = faa %in% flights$dest) |>
+  arrange(served) |>
+  ggplot(aes(x = lon, y = lat, color = served)) +
+  geom_point(alpha = 0.6) +
+  scale_color_discrete(labels = c("Not served", "Served from New York")) +
+  theme_minimal() +
+  labs(title = "Airports in the nycflights23 Data",
+       subtitle = "Flights from New York reached 118 of these 1,252 airports in 2023",
+       x = "Longitude",
+       y = "Latitude",
+       color = NULL,
+       caption = "Source: OpenFlights, via the nycflights23 package.\nThree airports with positive longitudes are left out.")
+```
+
+###
+
+Your `served` column is right only because `faa` uniquely identifies each airport. Matching on `name` would have treated the three Capital City Airports as one.
+
+## Summary
+
+This tutorial covered [Chapter 1: Getting Started with Data in R](https://moderndive.com/v2/01-getting-started.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You have learned what a data frame is, how its rows are observations and its columns are variables, how to tell quantitative variables from categorical ones and identification variables from measurement ones, and what missing values reveal about canceled flights.
+
+This tutorial provided a small set of tools to explore data in R, but it's far from exhaustive. Including everything would overwhelm rather than help. The best way to add to your toolbox is running and writing code as much as possible.
+
+For dates and times, which the book leaves to others, read the [Dates and times](https://r4ds.hadley.nz/datetimes.html) chapter of *R for Data Science*. For every variable in the five data frames, see the [reference pages](https://moderndive.github.io/nycflights23/reference/index.html) of **nycflights23**.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two finished plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two finished plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/getting-started/blob/main/analysis.qmd
+```
+
+###
+
+The **nycflights23** package is an updated version of the classic **[nycflights13](https://nycflights13.tidyverse.org/)** R package. **nycflights23** was authored by ModernDive co-author Chester Ismay using the **[anyflights](https://github.com/simonpcouch/anyflights)** R package developed by Simon Couch.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd. Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/getting-started/
+```
+
+###
+
+The `weather` data frame has 26,207 rows, roughly corresponding to the $365 \times 24 \times 3 = 26,280$ possible hourly measurements one can observe at three locations over the course of a year. No hour appears twice, so the 73 rows short of 26,280 are hours with no measurement recorded.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "getting-started")
+```

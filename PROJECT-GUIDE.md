@@ -53,6 +53,16 @@ Each chapter's tutorial:
 ## What this package sets
 
 - **Reference tutorial:** `inst/tutorials/getting-started/`. Copy its patterns.
+- **Patterns the reference tutorial set.** Load the tidyverse, never single tidyverse
+  packages, plus the chapter's data packages. Plot captions name the original source,
+  "via the **nycflights23** package" (the Bureau of Transportation Statistics for
+  `flights`), and state any rows a plot leaves out. Spell it "canceled". At most one
+  help-page exercise per tutorial, and only where the page teaches something the book
+  does not; write it with the package name (`?nycflights23::airports`), so it works
+  without the package loaded. The book's other datasets go into knowledge drops.
+- **Plots before Chapter 2.** The guide ends every topic with a plot, so Chapter 1's
+  tutorial has plots, though the book teaches **ggplot2** in Chapter 2. The AI writes
+  the code, so students need not know **ggplot2** yet.
 - **Students arrive** having done `vscode.tutorials` through its Quarto tutorial. They
   have not used the tidyverse: this book teaches it, in Chapters 1 to 4.
 - **RStudio.** The book assumes RStudio. Our students use VS Code (guide §1), so never
@@ -75,5 +85,9 @@ Each chapter's tutorial:
 
 ## Departures from the guide
 
-None yet. Record any departure here: name the rule, say what this package does
-instead, and why. Mark a known gap that is not yet fixed *not yet done*.
+Each entry names the rule, says what this package does instead, and why. Mark a known
+gap that is not yet fixed *not yet done*.
+
+- **`glimpse(flights)` shows 19 columns** in `getting-started`, against the style
+  rules' limit of about 15. The book's Chapter 1 is built around that exact output,
+  and it is 21 lines.

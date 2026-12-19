@@ -46,3 +46,5 @@ learnr2::run_tutorial(name = "getting-started",
 ```
 
 The tutorials are being written, one per chapter, in the book's order. Each is listed here when it is added.
+
+- *Getting Started with Data in R* ("getting-started"). Chapter 1: data frames, observations, and variables in the **nycflights23** data, where the missing values in `flights` turn out to be canceled flights, bunched on a few summer days, and the `airports` table turns out to have a name shared by three airports and two airports in Europe. <!-- 1 -->
