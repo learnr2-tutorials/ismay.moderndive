@@ -15,6 +15,11 @@ using AI, and submit evidence of each step.
 
 ## Tutorials
 
+- **Getting Started with Data in R** (getting-started): Chapter 1 — data
+  frames, observations and variables, data types, quantitative and
+  categorical variables, missing values, identification and measurement
+  variables, help files
+
 ## Running Tutorials
 
 To run a tutorial, use:
