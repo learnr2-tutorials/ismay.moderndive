@@ -1,0 +1,1090 @@
+---
+title: "Data Importing and Tidy Data"
+subtitle: "Importing CSV and Excel files and reshaping wide data into tidy format: alcohol in four countries, Guatemala's democracy score, and the fifteen countries that share one Soviet score."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 4
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(fivethirtyeight)
+library(readxl)
+knitr::opts_chunk$set(out.width = "90%")
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 4: Data Importing and Tidy Data](https://moderndive.com/v2/04-tidy.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You will learn how to import spreadsheet data from CSV and Excel files, what "tidy" data is, how to convert "wide" data to tidy format so that it can be plotted, and how a table of democracy scores counts the Soviet Union fifteen times.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `tidy-data`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Data Importing and Tidy Data"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named tidy-data. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Data Importing and Tidy Data\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Up to this point, we've almost entirely used data stored inside of an R package. Spreadsheet data is often saved in one of three formats: a *Comma Separated Values* `.csv` file, an Excel `.xlsx` file, or a [Google Sheets](https://www.google.com/sheets/about/) file.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads the **[tidyverse](https://www.tidyverse.org/)**, **[fivethirtyeight](https://fivethirtyeight-r.netlify.app/)**, and **[readxl](https://readxl.tidyverse.org/)**, with `#| message: false` so the startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads the tidyverse, fivethirtyeight, and readxl, with #| message: false so the startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(fivethirtyeight)
+library(readxl)
+```
+
+###
+
+The **tidyverse** package acts as an "umbrella" package whereby installing/loading it will install/load multiple packages at once for you, including **ggplot2** for data visualization, **dplyr** for data wrangling, **readr** for importing spreadsheet data into R, and **tidyr** for converting data to "tidy" format. **readxl**, which reads Excel files, is installed with the **tidyverse** but not loaded by it, so it needs its own `library()` line.
+
+### Exercise 3
+
+The chapter's data file is in no R package, so you will download it. Create a `data` directory at the top level of the `tidy-data` repo.
+
+In the bash Terminal, run `ls`. CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "The chapter's data file is in no R package, so you will download it. Create a data directory at the top level of the tidy-data repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis.html  analysis.qmd  analysis_files  data
+```
+
+###
+
+The book reads `dem_score.csv` straight off its own website. We keep copies of the book's files in this package's GitHub repo, so that the address you download from never changes.
+
+### Exercise 4
+
+Download the file at
+
+```default
+https://github.com/learnr2-tutorials/ismay.moderndive/raw/refs/heads/main/inst/tutorials/tidy-data/data/dem_score.csv
+```
+
+into your `data` directory, keeping the name `dem_score.csv`.
+
+In the bash Terminal, run `ls data`. CP/CR.
+
+```{r}
+#| label: introduction-4
+#| echo: false
+learnr2::question(
+  "Download the file at https://github.com/learnr2-tutorials/ismay.moderndive/raw/refs/heads/main/inst/tutorials/tidy-data/data/dem_score.csv into your data directory, keeping the name dem_score.csv. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+dem_score.csv
+```
+
+###
+
+The `.csv` file `dem_score.csv` contains ratings of the level of democracy in different countries spanning 1952 to 1992. The book does not say where the ratings come from.
+
+### Exercise 5
+
+Download the file at
+
+```default
+https://github.com/learnr2-tutorials/ismay.moderndive/raw/refs/heads/main/inst/tutorials/tidy-data/data/dem_score.xlsx
+```
+
+into your `data` directory, keeping the name `dem_score.xlsx`.
+
+In the bash Terminal, run `ls data`. CP/CR.
+
+```{r}
+#| label: introduction-5
+#| echo: false
+learnr2::question(
+  "Download the file at https://github.com/learnr2-tutorials/ismay.moderndive/raw/refs/heads/main/inst/tutorials/tidy-data/data/dem_score.xlsx into your data directory, keeping the name dem_score.xlsx. In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+dem_score.csv  dem_score.xlsx
+```
+
+###
+
+As opposed to bare-bones `.csv` files, `.xlsx` Excel files contain a lot of *meta-data* (data about data). Some examples of Excel spreadsheet meta-data include the use of bold and italic fonts, colored cells, different column widths, and formula macros.
+
+## Importing and tidying data
+
+This section imports the same democracy scores from a CSV file and from an Excel file. It then converts the `drinks` data frame from the **fivethirtyeight** package to "tidy" format, which a side-by-side barplot needs.
+
+### Exercise 1
+
+In the bash Terminal, run `head -5 data/dem_score.csv`, which prints the first five lines of the file. CP/CR.
+
+```{r}
+#| label: importing-and-tidying-data-1
+#| echo: false
+learnr2::question(
+  "In the bash Terminal, run head -5 data/dem_score.csv, which prints the first five lines of the file. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+country,1952,1957,1962,1967,1972,1977,1982,1987,1992
+Albania,-9,-9,-9,-9,-9,-9,-9,-9,5
+Argentina,-9,-1,-1,-9,-9,-9,-8,8,7
+Armenia,-9,-7,-7,-7,-7,-7,-7,-7,7
+Australia,10,10,10,10,10,10,10,10,10
+```
+
+###
+
+You can think of a `.csv` file as a bare-bones spreadsheet where each line in the file corresponds to one row of data/one observation, and values for each line are separated with commas. The first line is often, but not always, a *header* row indicating the names of the columns/variables.
+
+### Exercise 2
+
+Add a chunk that reads `data/dem_score.csv` and prints it. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: importing-and-tidying-data-2
+#| echo: false
+learnr2::question(
+  "Add a chunk that reads data/dem_score.csv and prints it. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: importing-and-tidying-data-2-answer
+#| echo: true
+read_csv("data/dem_score.csv")
+```
+
+###
+
+`read_csv()` reports the type it guessed for each column: one character column, `country`, and nine numeric columns, one for each year. Note also that backticks surround the year variable names, since variable names in R by default are not allowed to start with a number.
+
+### Exercise 3
+
+Replace the code in that chunk so that it reads `data/dem_score.xlsx` instead. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: importing-and-tidying-data-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it reads data/dem_score.xlsx instead. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: importing-and-tidying-data-3-answer
+#| echo: true
+read_excel("data/dem_score.xlsx")
+```
+
+###
+
+The Excel file holds the exact same data: 96 countries, each with a score in nine years from 1952 to 1992. In this `dem_score` data frame, the minimum value of `-10` corresponds to a highly autocratic nation, whereas a value of `10` corresponds to a highly democratic nation.
+
+### Exercise 4
+
+In the bash Terminal, run `wc -c data/*`, which counts the bytes in each file. CP/CR.
+
+```{r}
+#| label: importing-and-tidying-data-4
+#| echo: false
+learnr2::question(
+  "In the bash Terminal, run wc -c data/*, which counts the bytes in each file. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+    3356 data/dem_score.csv
+   13957 data/dem_score.xlsx
+   17313 total
+```
+
+###
+
+The Excel file is more than four times the size of the CSV file, 13,957 bytes against 3,356, for the same 96 rows. An `.xlsx` file is a compressed bundle of files that describe the workbook, its sheets, and their styles, while a `.csv` file holds only the values and the commas between them.
+
+### Exercise 5
+
+Replace the code in that chunk so that it prints `drinks`, a data frame from the **fivethirtyeight** package. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: importing-and-tidying-data-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it prints drinks, a data frame from the fivethirtyeight package. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: importing-and-tidying-data-5-answer
+#| echo: true
+drinks
+```
+
+###
+
+`drinks` is a data frame containing results from a survey of the average number of servings of beer, spirits, and wine consumed in 193 countries. This data was originally reported on FiveThirtyEight.com in Mona Chalabi's article: ["Dear Mona Followup: Where Do People Drink The Most Beer, Wine And Spirits?"](https://fivethirtyeight.com/features/dear-mona-followup-where-do-people-drink-the-most-beer-wine-and-spirits/).
+
+### Exercise 6
+
+In the R Terminal, run `?fivethirtyeight::drinks`. Copy and paste the Source section.
+
+```{r}
+#| label: importing-and-tidying-data-6
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?fivethirtyeight::drinks. Copy and paste the Source section.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Source:
+
+     World Health Organization, Global Information System on Alcohol
+     and Health (GISAH), 2010.
+```
+
+###
+
+The servings are the World Health Organization's figures for 2010, which the book does not mention. The **fivethirtyeight** package provides access to the datasets used in many articles published by the data journalism website, FiveThirtyEight.com.
+
+### Exercise 7
+
+Replace the code in that chunk so that it shows the countries that report zero servings of beer, zero of spirits, and zero of wine. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: importing-and-tidying-data-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows the countries that report zero servings of beer, zero of spirits, and zero of wine. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: importing-and-tidying-data-7-answer
+#| echo: true
+drinks |>
+  filter(beer_servings == 0, spirit_servings == 0, wine_servings == 0)
+```
+
+###
+
+Thirteen of the 193 countries report no servings at all, among them Afghanistan, Iran, Kuwait, and Pakistan. Saudi Arabia, one of the four countries the book compares, is not among them.
+
+### Exercise 8
+
+Replace the code in that chunk so that it keeps only four countries, `"USA"`, `"China"`, `"Italy"`, and `"Saudi Arabia"`, drops `total_litres_of_pure_alcohol`, and renames the three servings columns `beer`, `spirit`, and `wine`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: importing-and-tidying-data-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it keeps only four countries, \"USA\", \"China\", \"Italy\", and \"Saudi Arabia\", drops total_litres_of_pure_alcohol, and renames the three servings columns beer, spirit, and wine. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: importing-and-tidying-data-8-answer
+#| echo: true
+drinks |>
+  filter(country %in% c("USA", "China", "Italy", "Saudi Arabia")) |>
+  select(-total_litres_of_pure_alcohol) |>
+  rename(beer = beer_servings, spirit = spirit_servings, wine = wine_servings)
+```
+
+###
+
+Observe that this data frame has three separate variables `beer`, `spirit`, and `wine`. To draw a side-by-side barplot with one bar for each type of alcohol, however, we need a *single variable* `type` with three possible values: `beer`, `spirit`, and `wine`.
+
+### Exercise 9
+
+Convert the result to tidy format: reshape it so that the three servings columns become two, a `type` column that holds the type of alcohol and a `servings` column that holds the number of servings. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: importing-and-tidying-data-9
+#| echo: false
+learnr2::question(
+  "Convert the result to tidy format: reshape it so that the three servings columns become two, a type column that holds the type of alcohol and a servings column that holds the number of servings. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: importing-and-tidying-data-9-answer
+#| echo: true
+drinks |>
+  filter(country %in% c("USA", "China", "Italy", "Saudi Arabia")) |>
+  select(-total_litres_of_pure_alcohol) |>
+  rename(beer = beer_servings, spirit = spirit_servings, wine = wine_servings) |>
+  pivot_longer(names_to = "type",
+               values_to = "servings",
+               cols = -country)
+```
+
+###
+
+Both data frames contain the same 12 numerical values (3 alcohol types by 4 countries), but the first is formatted in "wide" format and this one in "long/narrow" format, which in the context of data science in R is also known as "tidy" format. In Hadley Wickham's definition of [tidy data](https://www.jstatsoft.org/article/view/v059i10), "Each variable forms a column. Each observation forms a row. Each type of observational unit forms a table."
+
+### Exercise 10
+
+Replace the table with a side-by-side barplot: one group of bars for each country, and within it one bar for each type of alcohol, whose height is the number of servings. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: importing-and-tidying-data-10
+#| echo: false
+learnr2::question(
+  "Replace the table with a side-by-side barplot: one group of bars for each country, and within it one bar for each type of alcohol, whose height is the number of servings. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: importing-and-tidying-data-10-answer
+#| echo: true
+#| fig-alt: "Side-by-side bar chart of servings against country, with bars filled by type: beer, spirit, and wine. China, Italy, and USA each have three bars of very different heights, while Saudi Arabia has only one tiny bar, for spirit."
+drinks |>
+  filter(country %in% c("USA", "China", "Italy", "Saudi Arabia")) |>
+  select(-total_litres_of_pure_alcohol) |>
+  rename(beer = beer_servings, spirit = spirit_servings, wine = wine_servings) |>
+  pivot_longer(names_to = "type",
+               values_to = "servings",
+               cols = -country) |>
+  ggplot(aes(x = country, y = servings, fill = type)) +
+  geom_col(position = "dodge")
+```
+
+###
+
+The categorical variable `country` is mapped to the `x`-position of the bars, the numerical variable `servings` to their height, and the categorical variable `type` to their `fill` color. Saudi Arabia's only visible bar is its 5 servings of spirits.
+
+### Exercise 11
+
+Improve the plot. Capitalize the types of alcohol in the legend. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: importing-and-tidying-data-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Capitalize the types of alcohol in the legend. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: importing-and-tidying-data-11-answer
+#| echo: true
+#| fig-alt: "Side-by-side bar chart of servings of alcohol per person in China, Italy, Saudi Arabia, and USA in 2010, with bars filled by type: Beer, Spirit, and Wine. The USA leads in beer, Italy in wine, and China in spirits, while Saudi Arabia reports almost none."
+drinks |>
+  filter(country %in% c("USA", "China", "Italy", "Saudi Arabia")) |>
+  select(-total_litres_of_pure_alcohol) |>
+  rename(beer = beer_servings, spirit = spirit_servings, wine = wine_servings) |>
+  pivot_longer(names_to = "type",
+               values_to = "servings",
+               cols = -country) |>
+  mutate(type = str_to_title(type)) |>
+  ggplot(aes(x = country, y = servings, fill = type)) +
+  geom_col(position = "dodge") +
+  theme_minimal() +
+  labs(title = "Servings of Alcohol per Person in Four Countries, 2010",
+       subtitle = "The USA leads in beer, Italy in wine, and China in spirits",
+       x = "Country",
+       y = "Servings per Person",
+       fill = "Type",
+       caption = "Source: World Health Organization, via the fivethirtyeight package")
+```
+
+###
+
+In order to use the **ggplot2** and **dplyr** packages for data visualization and data wrangling, your input data frames *must* be in "tidy" format. Thus, all non-"tidy" data must be converted to "tidy" format first.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Tidy the drinks data
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: importing-and-tidying-data-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Tidy the drinks data In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+8c3f1d2 (HEAD -> main, origin/main) Tidy the drinks data
+a41c9f7 Initial commit
+```
+
+###
+
+The **nycflights23** package follows the third property of tidy data, "Each type of observational unit forms a table": its rows of flights, airlines, planes, hourly weather, and airports live in five separate data frames. You could think of this property as the old English expression: "birds of a feather flock together."
+
+## Democracy scores
+
+A *time-series plot* shows how a value changes over time. This section draws one for Guatemala's democracy scores from 1952 to 1992, and then one for the average score of all 96 countries.
+
+### Exercise 1
+
+Start a new chunk that reads `data/dem_score.csv` into an object named `dem_score`, without the message about column types, and then shows only Guatemala's row of `dem_score`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: democracy-scores-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that reads data/dem_score.csv into an object named dem_score, without the message about column types, and then shows only Guatemala's row of dem_score. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: democracy-scores-1-answer
+#| echo: true
+dem_score <- read_csv("data/dem_score.csv", show_col_types = FALSE)
+
+dem_score |>
+  filter(country == "Guatemala")
+```
+
+###
+
+We'd like to see how the democracy score has changed over the years, so we need to map year to the x-position aesthetic and democracy score to the y-position aesthetic. This row has a variable named `country`, but its only value is `"Guatemala"`, and the years are not values of a variable at all but the names of nine columns.
+
+### Exercise 2
+
+Change the pipe so that it converts Guatemala's row to tidy format, with three columns: `country`, `year`, and `democracy_score`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: democracy-scores-2
+#| echo: false
+learnr2::question(
+  "Change the pipe so that it converts Guatemala's row to tidy format, with three columns: country, year, and democracy_score. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: democracy-scores-2-answer
+#| echo: true
+dem_score <- read_csv("data/dem_score.csv", show_col_types = FALSE)
+
+dem_score |>
+  filter(country == "Guatemala") |>
+  pivot_longer(names_to = "year",
+               values_to = "democracy_score",
+               cols = -country)
+```
+
+###
+
+In the resulting data frame, the column `democracy_score` contains the 1 $\times$ 9 = 9 democracy scores as numeric values. But `year` is `<chr>`, a character variable, because its values came from column names, which are always text.
+
+### Exercise 3
+
+Replace the table with a line plot of `democracy_score` against `year`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: democracy-scores-3
+#| echo: false
+learnr2::question(
+  "Replace the table with a line plot of democracy_score against year. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: democracy-scores-3-answer
+#| echo: true
+#| fig-alt: "Empty plot with democracy_score on the y-axis and year on the x-axis, its nine values from 1952 to 1992 spaced evenly as categories. No line is drawn."
+dem_score <- read_csv("data/dem_score.csv", show_col_types = FALSE)
+
+dem_score |>
+  filter(country == "Guatemala") |>
+  pivot_longer(names_to = "year",
+               values_to = "democracy_score",
+               cols = -country) |>
+  ggplot(aes(x = year, y = democracy_score)) +
+  geom_line()
+```
+
+###
+
+The plot is empty. With `year` stored as text, **ggplot2** treats each of the nine years as a separate category with a single observation, and a line needs at least two points to connect, so the message reads "Each group consists of only one observation."
+
+### Exercise 4
+
+Fix the plot by storing `year` as an integer when you convert to tidy format. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: democracy-scores-4
+#| echo: false
+learnr2::question(
+  "Fix the plot by storing year as an integer when you convert to tidy format. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: democracy-scores-4-answer
+#| echo: true
+#| fig-alt: "Line graph of Guatemala's democracy score from 1952 to 1992. The score swings up and down: it starts at 2, drops to -6 in 1957, climbs to 3 in 1967, falls to its lowest value of -7 in 1982, and then rises to 3 in 1987 and stays there in 1992."
+dem_score <- read_csv("data/dem_score.csv", show_col_types = FALSE)
+
+dem_score |>
+  filter(country == "Guatemala") |>
+  pivot_longer(names_to = "year",
+               values_to = "democracy_score",
+               cols = -country,
+               names_transform = list(year = as.integer)) |>
+  ggplot(aes(x = year, y = democracy_score)) +
+  geom_line()
+```
+
+###
+
+The fall from 2 in 1952 to -6 in 1957 spans the 1954 coup that overthrew Guatemala's elected president, Jacobo Árbenz. The lowest score, -7, came in 1982, the year General Efraín Ríos Montt seized power in another coup.
+
+### Exercise 5
+
+Improve the plot. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: democracy-scores-5
+#| echo: false
+learnr2::question(
+  "Improve the plot. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: democracy-scores-5-answer
+#| echo: true
+#| fig-alt: "Line graph of Guatemala's democracy score from 1952 to 1992. The score swings between democracy and autocracy, from 2 down to -6, up to 3, down to its lowest value of -7 in 1982, and back up to 3 in 1987 and 1992."
+dem_score <- read_csv("data/dem_score.csv", show_col_types = FALSE)
+
+dem_score |>
+  filter(country == "Guatemala") |>
+  pivot_longer(names_to = "year",
+               values_to = "democracy_score",
+               cols = -country,
+               names_transform = list(year = as.integer)) |>
+  ggplot(aes(x = year, y = democracy_score)) +
+  geom_line() +
+  theme_minimal() +
+  labs(title = "Democracy Score in Guatemala, 1952-1992",
+       subtitle = "Guatemala swung twice from democracy toward autocracy and back",
+       x = "Year",
+       y = "Democracy Score",
+       caption = "Source: dem_score.csv, from ModernDive")
+```
+
+###
+
+Both rises to 3, in 1967 and in 1987, followed elections that put a civilian in the presidency: Julio César Méndez Montenegro in 1966 and Vinicio Cerezo in 1985. Even then, Guatemala stayed far from the 10 of a highly democratic nation.
+
+### Exercise 6
+
+Start a new chunk that converts all of `dem_score` to tidy format in the same way, with `year` stored as an integer. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: democracy-scores-6
+#| echo: false
+learnr2::question(
+  "Start a new chunk that converts all of dem_score to tidy format in the same way, with year stored as an integer. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: democracy-scores-6-answer
+#| echo: true
+dem_score |>
+  pivot_longer(names_to = "year",
+               values_to = "democracy_score",
+               cols = -country,
+               names_transform = list(year = as.integer))
+```
+
+###
+
+The tidy data frame has 96 $\times$ 9 = 864 rows, one for each country in each year. The `dem_score` you read from the file still has its 96 rows, because the pipe changed only what was printed.
+
+### Exercise 7
+
+Replace the code in that chunk so that it counts how many times each democracy score appears in the tidy data, from most to fewest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: democracy-scores-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts how many times each democracy score appears in the tidy data, from most to fewest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: democracy-scores-7-answer
+#| echo: true
+dem_score |>
+  pivot_longer(names_to = "year",
+               values_to = "democracy_score",
+               cols = -country,
+               names_transform = list(year = as.integer)) |>
+  count(democracy_score, sort = TRUE)
+```
+
+###
+
+The score -7 appears 256 times, nearly 30% of all 864 scores, even more often than the most democratic score, 10, with 179. No third value appears more than 78 times.
+
+### Exercise 8
+
+Replace the code in that chunk so that it shows the rows of the original, wide `dem_score` for the countries that scored -7 in 1987, printing all of them. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: democracy-scores-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows the rows of the original, wide dem_score for the countries that scored -7 in 1987, printing all of them. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: democracy-scores-8-answer
+#| echo: true
+dem_score |>
+  filter(`1987` == -7) |>
+  print(n = Inf)
+```
+
+###
+
+Fifteen of these 24 rows are identical through 1987, -9 in 1952 and -7 from 1957 on, and all fifteen countries, from Armenia to Uzbekistan, were republics of the Soviet Union until 1991. They were not independent countries before then, so these scores are the Soviet Union's, repeated fifteen times.
+
+### Exercise 9
+
+Replace the code in that chunk so that it adds a column with each country's change in score from 1987 to 1992 and keeps only `country`, `1987`, `1992`, and the change, sorted from the largest increase to the largest decrease. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: democracy-scores-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it adds a column with each country's change in score from 1987 to 1992 and keeps only country, 1987, 1992, and the change, sorted from the largest increase to the largest decrease. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: democracy-scores-9-answer
+#| echo: true
+dem_score |>
+  mutate(change = `1992` - `1987`) |>
+  select(country, `1987`, `1992`, change) |>
+  arrange(desc(change))
+```
+
+###
+
+Hungary and Lithuania rose the most, 17 points from -7 to 10, as communist rule ended across Eastern Europe and the Soviet Union. At the bottom of the table, past the ten rows printed, only Peru fell sharply, from 7 to -3, after President Alberto Fujimori dissolved Congress in 1992.
+
+### Exercise 10
+
+Replace the code in that chunk so that it converts `dem_score` to tidy format again and shows the average democracy score of all 96 countries in each year. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: democracy-scores-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it converts dem_score to tidy format again and shows the average democracy score of all 96 countries in each year. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: democracy-scores-10-answer
+#| echo: true
+dem_score |>
+  pivot_longer(names_to = "year",
+               values_to = "democracy_score",
+               cols = -country,
+               names_transform = list(year = as.integer)) |>
+  summarize(mean_score = mean(democracy_score), .by = year)
+```
+
+###
+
+The average stayed between -2.41 and -1.07 from 1952 to 1982, rose to -0.09 in 1987, and then jumped to 4.04 in 1992. The change from 1987 to 1992 was easy to compute in wide format, with each year its own column, while an average for each year needs tidy format, and the **tidyr** package converts in both directions.
+
+### Exercise 11
+
+Replace the table with a line plot of the average democracy score in each year. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: democracy-scores-11
+#| echo: false
+learnr2::question(
+  "Replace the table with a line plot of the average democracy score in each year. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: democracy-scores-11-answer
+#| echo: true
+#| fig-alt: "Line plot of mean_score against year from 1952 to 1992. The line wanders between about -2.5 and -1 until 1982, rises to about 0 in 1987, and then shoots up to about 4 in 1992."
+dem_score |>
+  pivot_longer(names_to = "year",
+               values_to = "democracy_score",
+               cols = -country,
+               names_transform = list(year = as.integer)) |>
+  summarize(mean_score = mean(democracy_score), .by = year) |>
+  ggplot(aes(x = year, y = mean_score)) +
+  geom_line()
+```
+
+###
+
+Before 1992, 22 of the 96 rows are pieces of just three countries: 15 of the Soviet Union, 5 of Yugoslavia, and 2 of Czechoslovakia, whose rows repeat the same scores. Each of those three countries counts many times in the average, so the line gives each of them far more weight than one country.
+
+### Exercise 12
+
+Improve the plot. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source of the data and says that 22 rows before 1992 repeat the scores of the Soviet Union, Yugoslavia, and Czechoslovakia. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: democracy-scores-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source of the data and says that 22 rows before 1992 repeat the scores of the Soviet Union, Yugoslavia, and Czechoslovakia. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: democracy-scores-12-answer
+#| echo: true
+#| fig-alt: "Line plot of the average democracy score of 96 countries from 1952 to 1992. The average stays below zero until 1987 and then jumps to about 4 in 1992."
+dem_score |>
+  pivot_longer(names_to = "year",
+               values_to = "democracy_score",
+               cols = -country,
+               names_transform = list(year = as.integer)) |>
+  summarize(mean_score = mean(democracy_score), .by = year) |>
+  ggplot(aes(x = year, y = mean_score)) +
+  geom_line() +
+  theme_minimal() +
+  labs(title = "Average Democracy Score of 96 Countries, 1952-1992",
+       subtitle = "The average stayed below zero until 1987, then jumped to 4 in 1992",
+       x = "Year",
+       y = "Average Democracy Score",
+       caption = "Source: dem_score.csv, from ModernDive.\nBefore 1992, 22 rows repeat the scores of the Soviet Union, Yugoslavia, and Czechoslovakia.")
+```
+
+###
+
+The jump is real, but the Soviet Union's score counts fifteen times in every average before 1992. A data frame can be perfectly tidy, each variable a column and each observation a row, and still need a close look at what its observations are.
+
+## Summary
+
+This tutorial covered [Chapter 4: Data Importing and Tidy Data](https://moderndive.com/v2/04-tidy.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You have learned how to import spreadsheet data from CSV and Excel files, what "tidy" data is, how to convert "wide" data to tidy format so that it can be plotted, and how a table of democracy scores counts the Soviet Union fifteen times.
+
+Converting "wide" format data to "tidy" format often confuses new R users. The only way to learn to get comfortable with it is with practice, practice, and more practice using different datasets.
+
+For the definition of tidy data, read Hadley Wickham's paper, ["Tidy Data"](https://www.jstatsoft.org/article/view/v059i10). For more examples of converting data between wide and tidy formats, see the [Data tidying](https://r4ds.hadley.nz/data-tidy.html) chapter of *R for Data Science*.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your three finished plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your three finished plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/tidy-data/blob/main/analysis.qmd
+```
+
+###
+
+The **tidyverse** "umbrella" package gets its name from the fact that all the functions in all its packages are designed to have common inputs and outputs: data frames are in "tidy" format. This standardization of input and output data frames makes transitions between different functions in the different packages as seamless as possible.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd. Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/tidy-data/
+```
+
+###
+
+The `read_csv()` function included in the **readr** package is different than the `read.csv()` function that comes installed with R. `read_csv()` can more easily read data off the web, generally imports data at a much faster speed, and saves data frames as `tibbles` by default.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "tidy-data")
+```
