@@ -2,6 +2,10 @@
 
 ## ismay.moderndive (development version)
 
+- Added the tutorial for Chapter 11, *Tell Your Story with Data*
+  (`tell-your- story`): Seattle house prices, and US births on Friday
+  the 13th.
+
 - Added the tutorial for Chapter 9, *Hypothesis Testing*
   (`hypothesis- testing`).
 

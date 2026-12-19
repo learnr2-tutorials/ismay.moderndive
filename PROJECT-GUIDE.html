@@ -109,6 +109,8 @@
 <li>
 <strong><code>almonds_bowl</code> weights are not exact tenths.</strong> The help page says weights are to the nearest tenth of a gram, but some are stored as, say, 3.8000000000000003, so <code>weight &gt; 3.8</code> counts 516 almonds of exactly 3.8 grams. <code>sampling</code> makes this its discovery. Any later comparison of <code>weight</code> with a threshold rounds first: <code>round(weight, 1) &gt; 3.8</code>. The book does not, so its difference in proportions in Chapter 7 has the wrong sign.</li>
 <li>
+<strong>No fivethirtyeight.com links.</strong> The site now redirects to ABC News. Link FiveThirtyEight’s data on GitHub (<code>fivethirtyeight/data</code>) instead.</li>
+<li>
 <strong>Simulations</strong> set the seed the book shows for that simulation, so our numbers match the book’s (76 in Chapter 7; 202 and 20 in Chapter 8), or the chapter’s global seed where it shows none. The prompt gives the seed. Use the book’s functions (<code>rep_slice_sample()</code>, <code>rep_sample_n()</code>, the <strong>infer</strong> verbs). Several sample sizes go in one pipe: <code>c(25, 50, 100) |&gt; map(\(size) ...) |&gt; list_rbind()</code>.</li>
 <li>
 <strong>Plots before Chapter 2.</strong> The guide ends every topic with a plot, so Chapter 1’s tutorial has plots, though the book teaches <strong>ggplot2</strong> in Chapter 2. The AI writes the code, so students need not know <strong>ggplot2</strong> yet.</li>

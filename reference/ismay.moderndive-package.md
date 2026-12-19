@@ -53,6 +53,10 @@ using AI, and submit evidence of each step.
   alternative hypotheses, permutation tests with infer, p-values,
   significance levels, Welch's t-test, Type I and Type II errors
 
+- **Tell Your Story with Data** (tell-your-story): Chapter 11 — log10
+  transformations, interaction and parallel slopes models, prediction,
+  time series, permutation test, data storytelling
+
 ## Running Tutorials
 
 To run a tutorial, use:
