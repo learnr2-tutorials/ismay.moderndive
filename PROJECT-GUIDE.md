@@ -101,6 +101,10 @@ gap that is not yet fixed *not yet done*.
 - **`glimpse(flights)` shows 19 columns** in `getting-started`, against the style
   rules' limit of about 15. The book's Chapter 1 is built around that exact output,
   and it is 21 lines.
+- **Two datasets and two finished plots in a topic** in `data-visualization` (guide
+  §4, which pictures one working chunk ending in one plot per topic). Chapter 2 teaches
+  five named graphs on four datasets, so each topic polishes one plot, keeps it, and
+  starts a new chunk for the next. The finished page has four plots.
 - **A book figure's file may shorten the book's label** (guide §7, *The book's
   figures*), when the full label would take a package path over 100 bytes:
   `fig-causal-graph.png` for `fig-moderndive-figure-causal-graph`. It keeps the `fig-`

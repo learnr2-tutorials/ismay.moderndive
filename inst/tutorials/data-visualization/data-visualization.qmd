@@ -1,0 +1,1110 @@
+---
+title: "Data Visualization"
+subtitle: "The grammar of graphics and the five named graphs: Envoy Air's delays, wind speeds recorded in whole knots, and the airline that leads at each New York airport."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 2
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(nycflights23)
+library(moderndive)
+knitr::opts_chunk$set(out.width = "90%")
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 2: Data Visualization](https://moderndive.com/v2/02-visualization.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You will learn the grammar of graphics and use it to build the five named graphs (scatterplots, linegraphs, histograms, boxplots, and barplots), with transparency, jittering, and faceting along the way. You will also find out why a histogram of New York wind speeds has gaps, and which airline leads at each New York airport.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `data-visualization`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Data Visualization"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named data-visualization. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Data Visualization\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+We begin the development of your data science toolbox with data visualization. By visualizing data, we gain valuable insights we couldn't initially obtain from just looking at the raw data values.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads the **[tidyverse](https://www.tidyverse.org/)**, **[nycflights23](https://moderndive.github.io/nycflights23/)**, and **[moderndive](https://moderndive.github.io/moderndive/)**, with `#| message: false` so the startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads the tidyverse, nycflights23, and moderndive, with #| message: false so the startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(nycflights23)
+library(moderndive)
+```
+
+###
+
+The tidyverse includes **[ggplot2](https://ggplot2.tidyverse.org/)**, which is rooted in the data visualization theory known as *the grammar of graphics*, developed by Leland Wilkinson. **moderndive** is the book's own package, with data frames such as `envoy_flights` and `early_january_2023_weather` that are smaller pieces of the data in **nycflights23**.
+
+## Scatterplots and linegraphs
+
+The simplest of the five named graphs are *scatterplots*, also called *bivariate plots*. They allow you to visualize the *relationship* between two numerical variables.
+
+### Exercise 1
+
+Add a chunk that prints `envoy_flights`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scatterplots-and-linegraphs-1
+#| echo: false
+learnr2::question(
+  "Add a chunk that prints envoy_flights. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scatterplots-and-linegraphs-1-answer
+#| echo: true
+envoy_flights
+```
+
+###
+
+`envoy_flights` does not consist of *all* flights that left NYC in 2023, but rather only those flights where `carrier` is `MQ`, which is Envoy Air's carrier code. That leaves 357 of the 435,352 rows in `flights`.
+
+### Exercise 2
+
+In the R Terminal, run `?moderndive::envoy_flights`. Copy and paste the Description section.
+
+```{r}
+#| label: scatterplots-and-linegraphs-2
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?moderndive::envoy_flights. Copy and paste the Description section.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     On-time data for all Envoy Air flights that departed NYC (i.e.
+     JFK, LGA or EWR) in 2023. This is a subset of the ‘flights’ data
+     frame from ‘nycflights23’.
+```
+
+###
+
+The Format section, just below, calls the rows "357 rows representing Alaska Airlines flights." That is a mistake: every row's `carrier` is `MQ`, Envoy Air, so check what a help page says against the data itself.
+
+### Exercise 3
+
+Replace the code in that chunk so that it counts the flights from each `origin` to each `dest`, from most to fewest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scatterplots-and-linegraphs-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts the flights from each origin to each dest, from most to fewest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scatterplots-and-linegraphs-3-answer
+#| echo: true
+envoy_flights |>
+  count(origin, dest, sort = TRUE)
+```
+
+###
+
+Every one of the 357 flights left from Newark (EWR), none from JFK or LaGuardia, and all but 6 flew to Chicago O'Hare (ORD). The other 6 flew to Miami (MIA).
+
+### Exercise 4
+
+Replace the code in that chunk with a scatterplot of `arr_delay` against `dep_delay`, the arrival and departure delays in minutes. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scatterplots-and-linegraphs-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a scatterplot of arr_delay against dep_delay, the arrival and departure delays in minutes. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scatterplots-and-linegraphs-4-answer
+#| echo: true
+#| fig-alt: "Scatterplot of arr_delay against dep_delay for Envoy Air flights. The points rise from lower left to upper right, with a dense mass of points near (0, 0) and a few flights delayed more than 100 minutes."
+envoy_flights |>
+  ggplot(aes(x = dep_delay, y = arr_delay)) +
+  geom_point()
+```
+
+###
+
+A statistical graphic is a `mapping` of `data` variables to `aes`thetic attributes of `geom`etric objects. Here the variable `dep_delay` maps to the `x` position aesthetic, the variable `arr_delay` maps to the `y` position, and the geometric object is points.
+
+### Exercise 5
+
+Your plot came with a warning that 3 rows were removed. Replace the code in that chunk so that it shows the rows of `envoy_flights` with a missing `arr_delay`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scatterplots-and-linegraphs-5
+#| echo: false
+learnr2::question(
+  "Your plot came with a warning that 3 rows were removed. Replace the code in that chunk so that it shows the rows of envoy_flights with a missing arr_delay. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scatterplots-and-linegraphs-5-answer
+#| echo: true
+envoy_flights |>
+  filter(is.na(arr_delay))
+```
+
+###
+
+For these three rows, `dep_delay` and `arr_delay` were missing (recorded in R as `NA`), and thus these rows were ignored in the plot. They have no `dep_time` either: the flights of March 14, April 1, and December 30 were canceled.
+
+### Exercise 6
+
+Many points near (0, 0) are plotted on top of each other over and over again, which is called *overplotting*. Replace the code in that chunk with the scatterplot of `arr_delay` against `dep_delay` again, but with points that are 80% transparent. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scatterplots-and-linegraphs-6
+#| echo: false
+learnr2::question(
+  "Many points near (0, 0) are plotted on top of each other over and over again, which is called overplotting. Replace the code in that chunk with the scatterplot of arr_delay against dep_delay again, but with points that are 80% transparent. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scatterplots-and-linegraphs-6-answer
+#| echo: true
+#| fig-alt: "Scatterplot of arr_delay against dep_delay for Envoy Air flights, with semi-transparent points. The points are darkest just below and to the left of (0, 0), where many flights overlap, and lighter elsewhere."
+envoy_flights |>
+  ggplot(aes(x = dep_delay, y = arr_delay)) +
+  geom_point(alpha = 0.2)
+```
+
+###
+
+The transparency of the points is cumulative: areas with a high degree of overplotting are darker, whereas areas with a lower degree are less dark. Constants belong outside `aes()`, variables belong inside, so `alpha = 0.2` sets one transparency for every point rather than mapping a column to it.
+
+### Exercise 7
+
+Replace the transparent points with *jittered* points: give each point a small random nudge, of up to 30 minutes in each direction. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scatterplots-and-linegraphs-7
+#| echo: false
+learnr2::question(
+  "Replace the transparent points with jittered points: give each point a small random nudge, of up to 30 minutes in each direction. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scatterplots-and-linegraphs-7-answer
+#| echo: true
+#| fig-alt: "Jittered scatterplot of arr_delay against dep_delay for Envoy Air flights. The cloud of points is spread out more than before, but the rising pattern is the same."
+envoy_flights |>
+  ggplot(aes(x = dep_delay, y = arr_delay)) +
+  geom_jitter(width = 30, height = 30)
+```
+
+###
+
+Jittering is strictly a visualization tool: even after creating a jittered scatterplot, the original values saved in the data frame remain unchanged. In this particular case, it can be argued that changing the transparency of the points proved more effective.
+
+### Exercise 8
+
+Replace the code in that chunk so that it counts the flights in each combination of departing late (a positive `dep_delay`) and arriving late (a positive `arr_delay`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scatterplots-and-linegraphs-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts the flights in each combination of departing late (a positive dep_delay) and arriving late (a positive arr_delay). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scatterplots-and-linegraphs-8-answer
+#| echo: true
+envoy_flights |>
+  count(dep_late = dep_delay > 0, arr_late = arr_delay > 0)
+```
+
+###
+
+155 of the 354 flights that flew neither departed nor arrived late, the dark mass near (0, 0). Another 64 departed late but made up the time in the air, so 169 departed late but only 135 arrived late.
+
+### Exercise 9
+
+Improve the scatterplot. Make the points 80% transparent, and leave out the three canceled flights. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source and says which flights are left out. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scatterplots-and-linegraphs-9
+#| echo: false
+learnr2::question(
+  "Improve the scatterplot. Make the points 80% transparent, and leave out the three canceled flights. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source and says which flights are left out. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scatterplots-and-linegraphs-9-answer
+#| echo: true
+#| fig-alt: "Scatterplot of arrival delay against departure delay, in minutes, for 354 Envoy Air flights from Newark in 2023, with semi-transparent points. The later a flight departed, the later it arrived."
+envoy_flights |>
+  filter(!is.na(arr_delay)) |>
+  ggplot(aes(x = dep_delay, y = arr_delay)) +
+  geom_point(alpha = 0.2) +
+  theme_minimal() +
+  labs(title = "Arrival and Departure Delays of Envoy Air Flights, 2023",
+       subtitle = "The later a flight departed, the later it arrived",
+       x = "Departure Delay (minutes)",
+       y = "Arrival Delay (minutes)",
+       caption = "Source: Bureau of Transportation Statistics, via the moderndive package.\nThree canceled flights are left out.")
+```
+
+###
+
+Scatterplots display the relationship between two numerical variables. Other, more complex components of the grammar of graphics, like scales and coordinate systems, are left for a more advanced text such as [*R for Data Science*](https://r4ds.hadley.nz/data-visualize.html).
+
+### Exercise 10
+
+Keep your finished scatterplot. Start a new chunk that prints `early_january_2023_weather`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scatterplots-and-linegraphs-10
+#| echo: false
+learnr2::question(
+  "Keep your finished scatterplot. Start a new chunk that prints early_january_2023_weather. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scatterplots-and-linegraphs-10-answer
+#| echo: true
+early_january_2023_weather
+```
+
+###
+
+`early_january_2023_weather` contains hourly weather observations for `origin` equal to `EWR` (Newark's airport code), `month` equal to `1`, and `day` less than or equal to `15`, so 15 days of 24 hours make its 360 rows. Its `temp` column is missing (`NA`) in all 360 rows, though the `weather` data in the current **nycflights23** has it filled in.
+
+### Exercise 11
+
+Replace the code in that chunk with a linegraph of `wind_speed`, in miles per hour, over `time_hour`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scatterplots-and-linegraphs-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a linegraph of wind_speed, in miles per hour, over time_hour. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scatterplots-and-linegraphs-11-answer
+#| echo: true
+#| fig-alt: "Line graph of wind_speed against time_hour from January 1 to 15, 2023. The line jumps up and down between 0 and about 15 for most of the period, often touching 0, and climbs above 20 at the end."
+early_january_2023_weather |>
+  ggplot(aes(x = time_hour, y = wind_speed)) +
+  geom_line()
+```
+
+###
+
+Linegraphs show the relationship between two numerical variables when the variable on the x-axis, also called the *explanatory* variable, is of a sequential nature. Since time is sequential, we connect consecutive observations of the variable on the y-axis with a line.
+
+### Exercise 12
+
+Replace the code in that chunk so that it calculates the average `wind_speed` on each `day`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scatterplots-and-linegraphs-12
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the average wind_speed on each day. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scatterplots-and-linegraphs-12-answer
+#| echo: true
+early_january_2023_weather |>
+  summarize(mean_wind = mean(wind_speed), .by = day)
+```
+
+###
+
+January 14 and 15 averaged 18.0 and 20.6 miles per hour. From January 2 to 5, no day averaged more than 4.89.
+
+### Exercise 13
+
+Replace the code in that chunk with the linegraph of `wind_speed` over `time_hour` again, and improve it. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scatterplots-and-linegraphs-13
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with the linegraph of wind_speed over time_hour again, and improve it. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scatterplots-and-linegraphs-13-answer
+#| echo: true
+#| fig-alt: "Line graph of hourly wind speed in miles per hour at Newark airport from January 1 to 15, 2023. The wind stayed mostly light until it rose past 20 mph on January 14 and 15."
+early_january_2023_weather |>
+  ggplot(aes(x = time_hour, y = wind_speed)) +
+  geom_line() +
+  theme_minimal() +
+  labs(title = "Hourly Wind Speed at Newark Airport, January 1 to 15, 2023",
+       subtitle = "The wind stayed mostly light until it rose past 20 mph on January 14 and 15",
+       x = "Date",
+       y = "Wind Speed (mph)",
+       caption = "Source: Iowa Environmental Mesonet, via the moderndive package")
+```
+
+###
+
+Linegraphs that have some notion of time on the x-axis are also called *time series* plots. Use a linegraph rather than a scatterplot when the variable on the x-axis has an inherent ordering, such as some notion of time.
+
+### Exercise 14
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Plot flight delays and wind speeds
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: scatterplots-and-linegraphs-14
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Plot flight delays and wind speeds In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+8c3e5f1 (HEAD -> main, origin/main) Plot flight delays and wind speeds
+2b7d9a4 Initial commit
+```
+
+###
+
+`envoy_flights` and `early_january_2023_weather` are merely subsets of `flights` and `weather`, made by keeping only some of their rows. *Data wrangling*, the subject of the next tutorial, "Data Wrangling," is the process of transforming and modifying existing data with the intent of making it more appropriate for analysis purposes.
+
+## Histograms, boxplots, and barplots
+
+Both histograms and boxplots are tools to visualize the distribution of numerical variables. Another commonly desired task is to visualize the distribution of a categorical variable, often with a barplot.
+
+### Exercise 1
+
+Start a new chunk that prints `weather`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that prints weather. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-1-answer
+#| echo: true
+weather
+```
+
+###
+
+There is a variable called `wind_speed` of hourly wind speed recordings in miles per hour at weather stations near all three major airports in New York City: Newark (`origin` code `EWR`), John F. Kennedy International (`JFK`), and LaGuardia (`LGA`). Each of its 26,207 rows is one hour at one of the three stations.
+
+### Exercise 2
+
+Replace the code in that chunk with a histogram of `wind_speed`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a histogram of wind_speed. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-2-answer
+#| echo: true
+#| fig-alt: "Histogram of wind_speed with 30 bins. Most hours fall between 0 and 20, with a few reaching past 30. One bar near 5 is far taller than the rest, and some bars, such as the one near 1, are empty."
+weather |>
+  ggplot(aes(x = wind_speed)) +
+  geom_histogram()
+```
+
+###
+
+The message tells us that the histogram was constructed using `bins = 30` for 30 equally spaced bins, a default value. The warning tells us that 1,041 rows have a missing `NA` value for `wind_speed`, so they were omitted from the histogram.
+
+### Exercise 3
+
+Replace the code in that chunk so that the histogram has white borders between its bars. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that the histogram has white borders between its bars. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-3-answer
+#| echo: true
+#| fig-alt: "Histogram of wind_speed with 30 bins and white borders between the bars. The bar just above 5 holds about 6,500 hours, far more than any other, the bar near 1.3 is empty, and the bar near 6.5 is almost empty."
+weather |>
+  ggplot(aes(x = wind_speed)) +
+  geom_histogram(color = "white")
+```
+
+###
+
+With the bins marked off, the oddities stand out: the bar just above 5 mph holds about 6,500 hours, while the bar near 1.3 mph is empty and the one near 6.5 mph almost so. Wind does not avoid 1.3 mph, so the gaps must come from how the speeds were recorded.
+
+### Exercise 4
+
+Replace the code in that chunk so that it counts the hours with each value of `wind_speed`, from smallest to largest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts the hours with each value of wind_speed, from smallest to largest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-4-answer
+#| echo: true
+weather |>
+  count(wind_speed)
+```
+
+###
+
+`wind_speed` takes only 31 values, plus `NA`, each a whole number of knots converted to miles per hour, so they are 1.15 mph apart: 5.75 mph is 5 knots. One knot, 1.15 mph, never appears, and the 30 bins put 4.60 and 5.75 mph together in one bar, with 6,527 hours, but 6.90 mph, with only 66 hours, alone in the next.
+
+### Exercise 5
+
+Replace the code in that chunk with the histogram of `wind_speed` again, with white borders, but with bins 5 miles per hour wide. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with the histogram of wind_speed again, with white borders, but with bins 5 miles per hour wide. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-5-answer
+#| echo: true
+#| fig-alt: "Histogram of wind_speed with bins 5 wide and white borders. The distribution is right-skewed: the tallest bar, centered at 10, holds nearly 9,000 hours, and the bars shrink steadily toward 40."
+weather |>
+  ggplot(aes(x = wind_speed)) +
+  geom_histogram(binwidth = 5, color = "white")
+```
+
+###
+
+You can adjust a histogram's bins in one of two ways: by their number, or by their width. Bins 5 mph wide each hold several of the recorded values, so the gaps vanish and the shape is clear, with the tallest bar, from 7.5 to 12.5 mph, holding 8,885 hours.
+
+### Exercise 6
+
+Replace the code in that chunk so that the histogram is split into one panel for each `month`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that the histogram is split into one panel for each month. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-6-answer
+#| echo: true
+#| fig-alt: "Twelve histograms of wind_speed, one for each month, in a grid of 3 rows and 4 columns with matching axes. Each is right-skewed, and in every month the tallest bar is the one centered at 10."
+weather |>
+  ggplot(aes(x = wind_speed)) +
+  geom_histogram(binwidth = 5, color = "white") +
+  facet_wrap(~ month)
+```
+
+###
+
+*Faceting* splits a particular visualization by the values of another variable, creating multiple copies of the same type of plot with matching x and y axes. The histograms show a similar shape across months, and in every month the tallest bar is the one from 7.5 to 12.5 mph.
+
+### Exercise 7
+
+Replace the code in that chunk so that it calculates, for April only, the minimum, first quartile, median, third quartile, and maximum of `wind_speed`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates, for April only, the minimum, first quartile, median, third quartile, and maximum of wind_speed. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-7-answer
+#| echo: true
+weather |>
+  filter(month == 4) |>
+  summarize(min = min(wind_speed, na.rm = TRUE),
+            q1 = quantile(wind_speed, 0.25, na.rm = TRUE),
+            median = median(wind_speed, na.rm = TRUE),
+            q3 = quantile(wind_speed, 0.75, na.rm = TRUE),
+            max = max(wind_speed, na.rm = TRUE))
+```
+
+###
+
+A boxplot is constructed from this *five-number summary*: its box runs from the first quartile to the third, with a solid line at the median. The middle 50% of points lie within the *interquartile range (IQR)* between the first and third quartile, here 12.7 - 5.75, or about 6.9 mph.
+
+### Exercise 8
+
+Replace the code in that chunk with a boxplot of `wind_speed` for each `month`, with `month` on the x-axis exactly as it is stored, as a number. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a boxplot of wind_speed for each month, with month on the x-axis exactly as it is stored, as a number. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-8-answer
+#| echo: true
+#| fig-alt: "A single wide boxplot of wind_speed stretching across the whole month axis, from about 1.5 to 11.5, instead of one box per month. Many outlier dots sit above the top whisker."
+weather |>
+  ggplot(aes(x = month, y = wind_speed)) +
+  geom_boxplot()
+```
+
+###
+
+This plot does not provide information about wind speed separated by month, and the warning about a "continuous x aesthetic" tells us why: `month` is a numerical variable. Boxplots, however, require a categorical variable to be mapped to the x-position aesthetic.
+
+### Exercise 9
+
+Replace the code in that chunk so that it treats `month` as a categorical variable, with one boxplot for each month. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it treats month as a categorical variable, with one boxplot for each month. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-9-answer
+#| echo: true
+#| fig-alt: "Side-by-side boxplots of wind_speed for months 1 to 12. February and March have higher medians and taller boxes than the other months, and every month has outlier dots above its top whisker."
+weather |>
+  ggplot(aes(x = factor(month), y = wind_speed)) +
+  geom_boxplot()
+```
+
+###
+
+The months of February and March have higher median wind speeds, as evidenced by the higher solid lines in the middle of the boxes. Eight other months share exactly the same median, 9.21 mph, because `wind_speed` takes so few values.
+
+### Exercise 10
+
+Improve the boxplot. Label the months by name, and leave out the hours with no recorded wind speed. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source and says how many hours are left out. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-10
+#| echo: false
+learnr2::question(
+  "Improve the boxplot. Label the months by name, and leave out the hours with no recorded wind speed. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source and says how many hours are left out. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-10-answer
+#| echo: true
+#| fig-alt: "Side-by-side boxplots of hourly wind speed in miles per hour at New York City's three airports, by month, January to December 2023. Median wind speeds were highest in February and March."
+weather |>
+  filter(!is.na(wind_speed)) |>
+  mutate(month = month(month, label = TRUE)) |>
+  ggplot(aes(x = month, y = wind_speed)) +
+  geom_boxplot() +
+  theme_minimal() +
+  labs(title = "Hourly Wind Speed by Month at New York City Airports, 2023",
+       subtitle = "Median wind speeds were highest in February and March",
+       x = "Month",
+       y = "Wind Speed (mph)",
+       caption = "Source: Iowa Environmental Mesonet, via the nycflights23 package.\n1,041 hours with no recorded wind speed are left out.")
+```
+
+###
+
+The dots beyond the whiskers are *outliers*, values more than 1.5 times the IQR beyond either end of the box, and the definition of an outlier is somewhat arbitrary and not absolute. Outliers are even more easily identified when looking at a boxplot than when looking at a histogram as they are marked with distinct points.
+
+### Exercise 11
+
+Keep your finished boxplot. Start a new chunk with a barplot of the number of flights in `flights` for each `carrier`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-11
+#| echo: false
+learnr2::question(
+  "Keep your finished boxplot. Start a new chunk with a barplot of the number of flights in flights for each carrier. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-11-answer
+#| echo: true
+#| fig-alt: "Barplot of the number of flights for each of 14 carriers, in alphabetical order of carrier code. YX, UA, and B6 have the tallest bars, and F9, G4, HA, and MQ have bars barely above zero."
+flights |>
+  ggplot(aes(x = carrier)) +
+  geom_bar()
+```
+
+###
+
+Republic Airline (YX), United Airlines (UA), and JetBlue Airways (B6) had the most flights depart NYC in 2023. Each row of `flights` is one flight, not *pre-counted* by `carrier`, so the plot counts the rows for each carrier itself.
+
+### Exercise 12
+
+Replace the code in that chunk so that each bar is filled with colors showing how many of its flights left from each `origin`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-12
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that each bar is filled with colors showing how many of its flights left from each origin. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-12-answer
+#| echo: true
+#| fig-alt: "Stacked barplot of the number of flights for each carrier, with each bar divided into colored segments for EWR, JFK, and LGA. The UA bar is almost all EWR, while the YX, 9E, and DL bars are split among the airports."
+flights |>
+  ggplot(aes(x = carrier, fill = origin)) +
+  geom_bar()
+```
+
+###
+
+This is a *stacked barplot*. While simple to make, it is difficult to compare the heights of the different colors between the bars, which means comparing the number of flights from each `origin` airport between the carriers.
+
+### Exercise 13
+
+Replace the code in that chunk with the barplot of flights for each `carrier`, without colors, split into one panel for each `origin`, with the panels stacked in one column. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-13
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with the barplot of flights for each carrier, without colors, split into one panel for each origin, with the panels stacked in one column. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-13-answer
+#| echo: true
+#| fig-alt: "Faceted barplot of the number of flights for each carrier, with one panel each for EWR, JFK, and LGA, stacked in a column. UA towers over the other carriers at EWR, B6 is tallest at JFK, and YX is tallest at LGA."
+flights |>
+  ggplot(aes(x = carrier)) +
+  geom_bar() +
+  facet_wrap(~ origin, ncol = 1)
+```
+
+###
+
+Different carriers lead at different airports: United (UA) at Newark, JetBlue (B6) at JFK, and Republic (YX) at LaGuardia. A *side-by-side barplot*, also known as a *dodged barplot*, which puts each carrier's three bars next to each other, is another alternative to stacking.
+
+### Exercise 14
+
+Improve the plot. Order the carriers from most to fewest flights, label each panel with the airport's name, and show the counts with commas. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-boxplots-and-barplots-14
+#| echo: false
+learnr2::question(
+  "Improve the plot. Order the carriers from most to fewest flights, label each panel with the airport's name, and show the counts with commas. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-boxplots-and-barplots-14-answer
+#| echo: true
+#| fig-alt: "Faceted barplot of the number of flights from New York City in 2023 for each carrier, ordered from most to fewest flights, with one panel each for Newark, John F. Kennedy, and LaGuardia. United flew the most flights from Newark, JetBlue from JFK, and Republic from LaGuardia."
+flights |>
+  ggplot(aes(x = fct_infreq(carrier))) +
+  geom_bar() +
+  facet_wrap(~ origin, ncol = 1,
+             labeller = as_labeller(c(EWR = "Newark (EWR)",
+                                      JFK = "John F. Kennedy (JFK)",
+                                      LGA = "LaGuardia (LGA)"))) +
+  scale_y_continuous(labels = scales::label_comma()) +
+  theme_minimal() +
+  labs(title = "Flights from New York City Airports by Carrier, 2023",
+       subtitle = "United flew the most flights from Newark, JetBlue from JFK, and Republic from LaGuardia",
+       x = "Carrier",
+       y = "Flights",
+       caption = "Source: Bureau of Transportation Statistics, via the nycflights23 package")
+```
+
+###
+
+Pie charts are one of the most common plots for a categorical variable, but humans are unable to judge angles well. Barplots present the information in a way such that comparisons between categories can be made with single horizontal lines, as in your three panels.
+
+## Summary
+
+This tutorial covered [Chapter 2: Data Visualization](https://moderndive.com/v2/02-visualization.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You have learned the grammar of graphics and used it to build the five named graphs (scatterplots, linegraphs, histograms, boxplots, and barplots), with transparency, jittering, and faceting along the way. You have also found out why a histogram of New York wind speeds has gaps, and which airline leads at each New York airport.
+
+Using these five named graphs, you'll be able to visualize the distributions and relationships of variables contained in a wide array of datasets. This will be even more the case as you start to map more variables to more of each `geom`etric object's `aes`thetic attribute options, further unlocking the awesome power of the **ggplot2** package.
+
+For much more on **ggplot2**, read the [Data visualization](https://r4ds.hadley.nz/data-visualize.html) chapter of *R for Data Science*. For many more than the five geometric objects covered here, with all the aesthetic attributes each one takes, see Posit's [Data visualization with ggplot2](https://rstudio.github.io/cheatsheets/html/data-visualization.html) cheatsheet.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your four finished plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your four finished plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/data-visualization/blob/main/analysis.qmd
+```
+
+###
+
+The `ggplot()` function by default assumes that the `data` argument comes first and the `mapping` argument comes second. Our code pipes the data frame in as the first argument and gives the `aes()` mapping second, so it can omit the explicit statement of the argument names `data =` and `mapping =`.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd. Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/data-visualization/
+```
+
+###
+
+In February 2006, a Swedish physician and data advocate named Hans Rosling gave a TED talk titled ["The best stats you've ever seen"](https://www.ted.com/talks/hans_rosling_shows_the_best_stats_you_ve_ever_seen) where he presented global economic, health, and development data from the website [gapminder.org](https://www.gapminder.org/). His famous chart of 142 countries in 2007 maps GDP per capita to the `x`-position, life expectancy to the `y`-position, population to `size`, and continent to `color`, with points as the geometric object.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "data-visualization")
+```
