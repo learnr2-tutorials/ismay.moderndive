@@ -1,5 +1,7 @@
 # ismay.moderndive (development version)
 
+* Added the tutorial for Chapter 3, *Data Wrangling* (`data-wrangling`).
+
 * Added the tutorial for Chapter 5, *Simple Linear Regression* (`simple-
   linear-regression`).
 

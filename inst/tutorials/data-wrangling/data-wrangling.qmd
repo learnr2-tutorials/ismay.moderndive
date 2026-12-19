@@ -1,0 +1,1027 @@
+---
+title: "Data Wrangling"
+subtitle: "Filter, summarize, group, mutate, arrange, and join: the windiest of New York's three airports, and the busy destinations where flights made up the most time."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 3
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(nycflights23)
+knitr::opts_chunk$set(out.width = "90%")
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 3: Data Wrangling](https://moderndive.com/v2/03-wrangling.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You will learn how to chain data transformations together with the pipe operator, how to filter rows, summarize variables, group rows, create new variables, sort rows, and join two data frames, and why a missing value calls for a question before it calls for `na.rm = TRUE`.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `data-wrangling`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Data Wrangling"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named data-wrangling. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Data Wrangling\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+This tutorial introduces a series of functions from the **[dplyr](https://dplyr.tidyverse.org/)** package for data wrangling that will allow you to take a data frame and "wrangle" it (transform it) to suit your needs. With just six verb-named functions, you'll be able to perform a broad array of data-wrangling tasks.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads the **[tidyverse](https://www.tidyverse.org/)** and **[nycflights23](https://moderndive.github.io/nycflights23/)**, with `#| message: false` so the startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads the tidyverse and nycflights23, with #| message: false so the startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(nycflights23)
+```
+
+###
+
+The **dplyr** package, one of the packages the tidyverse loads, has intuitively verb-named functions that are easy to remember. There is a further benefit to learning to use the **dplyr** package for data wrangling: its similarity to the database querying language [SQL](https://en.wikipedia.org/wiki/SQL) (pronounced "sequel" or spelled out as "S-Q-L").
+
+## Filter, summarize, and group
+
+The `weather` data frame in **nycflights23** holds hourly meteorological data for each of New York City's three main airports in 2023. The pipe operator `|>` allows you to combine multiple operations on it, such as picking out rows and then summarizing them, into a single sequential *chain* of actions.
+
+### Exercise 1
+
+Add a chunk that prints `weather`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: filter-summarize-and-group-1
+#| echo: false
+learnr2::question(
+  "Add a chunk that prints weather. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: filter-summarize-and-group-1-answer
+#| echo: true
+weather
+```
+
+###
+
+`weather` has 26,207 rows and 15 variables. Each row is one hour at one airport, named by `origin`, and `wind_speed` and `wind_gust` both describe the wind in that hour.
+
+### Exercise 2
+
+In the R Terminal, run `?nycflights23::weather`. Copy and paste the Format section.
+
+```{r}
+#| label: filter-summarize-and-group-2
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?nycflights23::weather. Copy and paste the Format section.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Format:
+
+     A data frame with columns
+
+     origin Weather station. Named ‘origin’ to facilitate merging with
+          flights data.
+
+     year, month, day, hour Time of recording, UTC.
+
+     temp, dewp Temperature and dewpoint in F.
+
+     humid Relative humidity.
+
+     wind_dir, wind_speed, wind_gust Wind direction (in degrees), speed
+          and gust speed (in mph).
+
+     precip Precipitation, in inches.
+
+     pressure Sea level pressure in millibars.
+
+     visib Visibility in miles.
+
+     time_hour Date and hour of the recording as a ‘POSIXct’ date, UTC.
+```
+
+###
+
+The help page gives the source of `weather` as the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/request/download.phtml), an archive of readings from the Automated Surface Observing System (ASOS) stations at airports. It describes `wind_gust` as the "gust speed (in mph)," the speed of the strongest burst of wind.
+
+### Exercise 3
+
+Replace the code in that chunk so that it keeps only the hours at JFK when the wind blew at 30 miles per hour or more. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: filter-summarize-and-group-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it keeps only the hours at JFK when the wind blew at 30 miles per hour or more. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: filter-summarize-and-group-3-answer
+#| echo: true
+weather |>
+  filter(origin == "JFK", wind_speed >= 30)
+```
+
+###
+
+We test for equality using the double equal sign `==` and not a single equal sign `=`. All 18 of JFK's hours with winds of 30 miles per hour or more came in February and March.
+
+### Exercise 4
+
+Replace the code in that chunk so that it calculates the mean and the standard deviation of `wind_speed`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: filter-summarize-and-group-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the mean and the standard deviation of wind_speed. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: filter-summarize-and-group-4-answer
+#| echo: true
+weather |>
+  summarize(mean = mean(wind_speed),
+            std_dev = sd(wind_speed))
+```
+
+###
+
+`NA` is how R encodes *missing values* where `NA` indicates "not available" or "not applicable." By default, any time you calculate a summary statistic of a variable that has one or more `NA` missing values, R returns `NA`.
+
+### Exercise 5
+
+Change the code so that the mean and the standard deviation ignore the missing values of `wind_speed`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: filter-summarize-and-group-5
+#| echo: false
+learnr2::question(
+  "Change the code so that the mean and the standard deviation ignore the missing values of wind_speed. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: filter-summarize-and-group-5-answer
+#| echo: true
+weather |>
+  summarize(mean = mean(wind_speed, na.rm = TRUE),
+            std_dev = sd(wind_speed, na.rm = TRUE))
+```
+
+###
+
+The mean of all non-missing values of `wind_speed` is 9.43 miles per hour, with a standard deviation of 5.27. Don't add `na.rm = TRUE` reflexively: before reaching for it, ask *why* these values are missing.
+
+### Exercise 6
+
+Replace the code in that chunk so that it keeps only the hours whose `wind_speed` is missing. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: filter-summarize-and-group-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it keeps only the hours whose wind_speed is missing. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: filter-summarize-and-group-6-answer
+#| echo: true
+weather |>
+  filter(is.na(wind_speed))
+```
+
+###
+
+In 1,041 hours, the station recorded a temperature but no wind: `wind_gust` is missing in every one of them, and `wind_dir` in all but 4. A calm hour is not one of them: it has a `wind_speed` of 0, as in the first row of `weather`.
+
+### Exercise 7
+
+Replace the code in that chunk so that it calculates the smallest and the largest value of `wind_gust` divided by `wind_speed`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: filter-summarize-and-group-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the smallest and the largest value of wind_gust divided by wind_speed. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: filter-summarize-and-group-7-answer
+#| echo: true
+weather |>
+  summarize(min_ratio = min(wind_gust / wind_speed, na.rm = TRUE),
+            max_ratio = max(wind_gust / wind_speed, na.rm = TRUE))
+```
+
+###
+
+In every hour with a wind reading, `wind_gust` is exactly 1.15078 times `wind_speed`, the number of miles per hour in one knot. A real gust is not a fixed multiple of the average wind, so `wind_gust` holds no information that `wind_speed` lacks, whatever the help page says.
+
+### Exercise 8
+
+Replace the code in that chunk so that it calculates, separately for each airport, the mean and the standard deviation of `wind_speed`, ignoring missing values, and the number of hours in which it is missing. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: filter-summarize-and-group-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates, separately for each airport, the mean and the standard deviation of wind_speed, ignoring missing values, and the number of hours in which it is missing. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: filter-summarize-and-group-8-answer
+#| echo: true
+weather |>
+  group_by(origin) |>
+  summarize(mean = mean(wind_speed, na.rm = TRUE),
+            std_dev = sd(wind_speed, na.rm = TRUE),
+            n_missing = sum(is.na(wind_speed)))
+```
+
+###
+
+Grouping the rows by `origin` and then summarizing yields one row per airport. EWR is missing 501 hours of wind, nearly twice as many as JFK or LGA, and its mean wind speed, 8.23 miles per hour, is the lowest of the three.
+
+### Exercise 9
+
+Replace the code in that chunk so that it calculates the mean and the standard deviation of `wind_speed`, ignoring missing values, separately for each `month`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: filter-summarize-and-group-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the mean and the standard deviation of wind_speed, ignoring missing values, separately for each month. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: filter-summarize-and-group-9-answer
+#| echo: true
+weather |>
+  group_by(month) |>
+  summarize(mean = mean(wind_speed, na.rm = TRUE),
+            std_dev = sd(wind_speed, na.rm = TRUE))
+```
+
+###
+
+March was the windiest month, with a mean of 12.4 miles per hour, and July the calmest, at 7.96. The standard deviations are largest from January to March, so wind speeds varied the most in those months.
+
+### Exercise 10
+
+Replace the code in that chunk so that it calculates the mean of `wind_speed`, ignoring missing values, for each airport in each month. Make sure that no message about grouping appears in the rendered page. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: filter-summarize-and-group-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the mean of wind_speed, ignoring missing values, for each airport in each month. Make sure that no message about grouping appears in the rendered page. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: filter-summarize-and-group-10-answer
+#| echo: true
+weather |>
+  group_by(origin, month) |>
+  summarize(mean = mean(wind_speed, na.rm = TRUE),
+            .groups = "drop")
+```
+
+###
+
+There are 36 rows because there are 12 months for 3 airports. Without `.groups = "drop"`, a message says that the result is still grouped by `origin`, because the default, `drop_last`, drops only the last grouping variable, `month`.
+
+### Exercise 11
+
+Replace the code in that chunk with a line plot of the mean wind speed in each month, with one line for each airport. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: filter-summarize-and-group-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a line plot of the mean wind speed in each month, with one line for each airport. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: filter-summarize-and-group-11-answer
+#| echo: true
+#| fig-alt: "Line plot of mean wind speed against month, from 1 to 12, with one line for each of EWR, JFK, and LGA. All three lines peak at month 3, and the JFK line sits above the other two in every month."
+weather |>
+  group_by(origin, month) |>
+  summarize(mean = mean(wind_speed, na.rm = TRUE),
+            .groups = "drop") |>
+  ggplot(aes(x = month, y = mean, color = origin)) +
+  geom_line()
+```
+
+###
+
+JFK's line sits above the other two in every month, and EWR's below. If you want to group by two or more variables, include them all in the same `group_by()`: a second `group_by()` would overwrite the grouping set by the first.
+
+### Exercise 12
+
+Improve the plot. Label the months by name. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source of the data and says how many hours are left out. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: filter-summarize-and-group-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Label the months by name. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source of the data and says how many hours are left out. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: filter-summarize-and-group-12-answer
+#| echo: true
+#| fig-alt: "Line plot of mean wind speed in miles per hour by month in 2023 at three New York City airports, EWR, JFK, and LGA. JFK was the windiest airport in every month, and March the windiest month at all three."
+weather |>
+  group_by(origin, month) |>
+  summarize(mean = mean(wind_speed, na.rm = TRUE),
+            .groups = "drop") |>
+  ggplot(aes(x = month, y = mean, color = origin)) +
+  geom_line() +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  theme_minimal() +
+  labs(title = "Mean Wind Speed at New York City Airports, 2023",
+       subtitle = "JFK was the windiest airport in every month, and March the windiest month at all three",
+       x = "Month",
+       y = "Mean Wind Speed (mph)",
+       color = "Airport",
+       caption = "Source: Iowa Environmental Mesonet, via the nycflights23 package.\n1,041 hours with no wind reading are left out.")
+```
+
+###
+
+Summary statistics are single numerical values that summarize a large number of values. Each point on your plot summarizes between 655 and 744 hourly readings, one airport's for one month.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Summarize wind speed by airport and month
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: filter-summarize-and-group-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Summarize wind speed by airport and month In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+7c2b9e1 (HEAD -> main, origin/main) Summarize wind speed by airport and month
+a41c9f7 Initial commit
+```
+
+###
+
+We recommend that `filter()` should often be among the first verbs you consider applying to your data. This cleans your dataset to only those rows you care about, or put differently, it narrows down the scope of your data frame to just the observations you care about.
+
+## Mutate, arrange, and join
+
+Passengers are often frustrated when their flight departs late, but aren't as annoyed if, in the end, pilots can make up some time during the flight. This is known in the airline industry as *gain*, and you will create this variable in `flights`.
+
+### Exercise 1
+
+Start a new chunk that adds a new variable, `gain`, to `flights`: the departure delay minus the arrival delay. Show only `dep_delay`, `arr_delay`, and `gain`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutate-arrange-and-join-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that adds a new variable, gain, to flights: the departure delay minus the arrival delay. Show only dep_delay, arr_delay, and gain. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutate-arrange-and-join-1-answer
+#| echo: true
+flights |>
+  mutate(gain = dep_delay - arr_delay) |>
+  select(dep_delay, arr_delay, gain)
+```
+
+###
+
+The flight in the first row departed 203 minutes late but arrived 205 minutes late, so its `gain` is $203 - 205 = -2$, a loss of 2 minutes. The second flight departed 78 minutes late but arrived only 53 minutes late, a gain of 25 minutes.
+
+### Exercise 2
+
+Replace the code in that chunk so that it calculates the minimum, median, mean, and maximum of `gain`, ignoring missing values, and the number of flights whose `gain` is missing. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutate-arrange-and-join-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the minimum, median, mean, and maximum of gain, ignoring missing values, and the number of flights whose gain is missing. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutate-arrange-and-join-2-answer
+#| echo: true
+flights |>
+  mutate(gain = dep_delay - arr_delay) |>
+  summarize(min = min(gain, na.rm = TRUE),
+            median = median(gain, na.rm = TRUE),
+            mean = mean(gain, na.rm = TRUE),
+            max = max(gain, na.rm = TRUE),
+            missing = sum(is.na(gain)))
+```
+
+###
+
+The median gain is 11 minutes, while the largest is +101 minutes and the largest negative gain, or loss, is 321 minutes. The 12,534 missing values are the 10,738 canceled flights and 1,796 more that departed but have no arrival delay.
+
+### Exercise 3
+
+Replace the code in that chunk with a histogram of `gain`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: mutate-arrange-and-join-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a histogram of gain. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutate-arrange-and-join-3-answer
+#| echo: true
+#| fig-alt: "Histogram of gain. The tallest bar sits just above zero, most values fall between about -25 and +45 minutes, and a long, nearly invisible left tail reaches past -300 minutes."
+flights |>
+  mutate(gain = dep_delay - arr_delay) |>
+  ggplot(aes(x = gain)) +
+  geom_histogram(color = "white", bins = 20)
+```
+
+###
+
+Most values of `gain` are within about 20 minutes of 0, and the long tail stretches to the left, toward large losses. The warning reports the 12,534 flights with no `gain` that the histogram leaves out.
+
+### Exercise 4
+
+Replace the code in that chunk so that it sorts the flights from the largest loss to the largest gain, showing only `carrier`, `flight`, `origin`, `dest`, `dep_delay`, `arr_delay`, `gain`, and `air_time`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutate-arrange-and-join-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it sorts the flights from the largest loss to the largest gain, showing only carrier, flight, origin, dest, dep_delay, arr_delay, gain, and air_time. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutate-arrange-and-join-4-answer
+#| echo: true
+flights |>
+  mutate(gain = dep_delay - arr_delay) |>
+  arrange(gain) |>
+  select(carrier, flight, origin, dest, dep_delay, arr_delay, gain, air_time)
+```
+
+###
+
+Sorting is in ascending order by default, so the largest loss comes first: a flight from JFK to Washington Dulles (IAD) that departed 4 minutes early, arrived 317 minutes late, and spent only 64 minutes in the air. Delays are measured at the gate, so `gain` counts time made up or lost on the ground too.
+
+### Exercise 5
+
+Replace the code in that chunk so that it calculates the mean `gain` of each `carrier`, ignoring missing values, adds each airline's full name from the `airlines` data frame, and sorts the airlines from the largest mean gain to the smallest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutate-arrange-and-join-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the mean gain of each carrier, ignoring missing values, adds each airline's full name from the airlines data frame, and sorts the airlines from the largest mean gain to the smallest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutate-arrange-and-join-5-answer
+#| echo: true
+flights |>
+  mutate(gain = dep_delay - arr_delay) |>
+  group_by(carrier) |>
+  summarize(mean_gain = mean(gain, na.rm = TRUE)) |>
+  inner_join(airlines, by = "carrier") |>
+  arrange(desc(mean_gain))
+```
+
+###
+
+The values in `carrier` in your summary match the values in `carrier` in `airlines`, so `carrier` is a *key variable* that matches the rows of the two data frames. Delta flights gained the most, 13.3 minutes on average, and Hawaiian Airlines flights the least, 1.60.
+
+### Exercise 6
+
+Replace the code in that chunk so that it counts the flights to each destination, `dest`, in a column named `num_flights`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutate-arrange-and-join-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts the flights to each destination, dest, in a column named num_flights. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutate-arrange-and-join-6-answer
+#| echo: true
+flights |>
+  group_by(dest) |>
+  summarize(num_flights = n())
+```
+
+###
+
+Flights from New York reached 118 destinations in 2023. Observe that by default the rows of the result are sorted in alphabetical order of `dest`ination.
+
+### Exercise 7
+
+Change the code so that it sorts the destinations from the most flights to the fewest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutate-arrange-and-join-7
+#| echo: false
+learnr2::question(
+  "Change the code so that it sorts the destinations from the most flights to the fewest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutate-arrange-and-join-7-answer
+#| echo: true
+flights |>
+  group_by(dest) |>
+  summarize(num_flights = n()) |>
+  arrange(desc(num_flights))
+```
+
+###
+
+BOS, with 19,036 flights, was the most frequent destination, ahead of ORD, with 18,200, and MCO, with 17,756. The codes alone do not say which of ORD and MCO is Orlando.
+
+### Exercise 8
+
+Change the code so that it adds the information about each destination airport from the `airports` data frame, where the airport code is called `faa`. Rename the airport's `name` to `airport_name`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutate-arrange-and-join-8
+#| echo: false
+learnr2::question(
+  "Change the code so that it adds the information about each destination airport from the airports data frame, where the airport code is called faa. Rename the airport's name to airport_name. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutate-arrange-and-join-8-answer
+#| echo: true
+flights |>
+  group_by(dest) |>
+  summarize(num_flights = n()) |>
+  arrange(desc(num_flights)) |>
+  inner_join(airports, by = c("dest" = "faa")) |>
+  rename(airport_name = name)
+```
+
+###
+
+In case you didn't know, `"ORD"` is the airport code of Chicago O'Hare airport and `"FLL"` is the main airport in Fort Lauderdale, Florida, which can be seen in the `airport_name` variable. Orlando's airport is MCO.
+
+### Exercise 9
+
+Replace the code in that chunk so that it shows the destinations in your counts of flights whose code does not appear as an `faa` code in `airports`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutate-arrange-and-join-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows the destinations in your counts of flights whose code does not appear as an faa code in airports. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutate-arrange-and-join-9-answer
+#| echo: true
+flights |>
+  group_by(dest) |>
+  summarize(num_flights = n()) |>
+  anti_join(airports, by = c("dest" = "faa"))
+```
+
+###
+
+There are none, so your join kept all 118 destinations. An *inner join* keeps only the rows whose key appears in both data frames, so a destination missing from `airports` would have vanished from your table without a warning.
+
+### Exercise 10
+
+Replace the code in that chunk so that, for the 10 destinations with the most flights, it shows the airport's name, the number of flights, and the mean `gain`, ignoring missing values. Name the columns `airport_name`, `num_flights`, and `mean_gain`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutate-arrange-and-join-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, for the 10 destinations with the most flights, it shows the airport's name, the number of flights, and the mean gain, ignoring missing values. Name the columns airport_name, num_flights, and mean_gain. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutate-arrange-and-join-10-answer
+#| echo: true
+flights |>
+  mutate(gain = dep_delay - arr_delay) |>
+  group_by(dest) |>
+  summarize(num_flights = n(),
+            mean_gain = mean(gain, na.rm = TRUE)) |>
+  slice_max(num_flights, n = 10) |>
+  inner_join(airports, by = c("dest" = "faa")) |>
+  select(airport_name = name, num_flights, mean_gain)
+```
+
+###
+
+Flights to San Francisco gained 15.8 minutes on average, twice as much as flights to Boston, at 7.91. Keeping only a few columns makes it easier to explore large datasets since it allows us to limit the scope to only those variables we care most about.
+
+### Exercise 11
+
+Replace the code in that chunk with a bar chart of the mean gain for each of these 10 airports, with the airports' names on the vertical axis. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: mutate-arrange-and-join-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a bar chart of the mean gain for each of these 10 airports, with the airports' names on the vertical axis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutate-arrange-and-join-11-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of mean_gain for the 10 busiest destination airports, listed in alphabetical order from bottom to top. The bar for San Francisco International Airport is the longest, near 16 minutes."
+flights |>
+  mutate(gain = dep_delay - arr_delay) |>
+  group_by(dest) |>
+  summarize(num_flights = n(),
+            mean_gain = mean(gain, na.rm = TRUE)) |>
+  slice_max(num_flights, n = 10) |>
+  inner_join(airports, by = c("dest" = "faa")) |>
+  select(airport_name = name, num_flights, mean_gain) |>
+  ggplot(aes(x = mean_gain, y = airport_name)) +
+  geom_col()
+```
+
+###
+
+The bars come in alphabetical order of airport name, from the bottom up, which hides the ranking. Without the join, they would carry only three-letter codes such as `"DFW"` and `"CLT"`.
+
+### Exercise 12
+
+Improve the plot. Sort the bars from the largest mean gain to the smallest. Add a title, an axis label, a subtitle that states the main finding, and a caption that names the source of the data and says which flights are left out. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: mutate-arrange-and-join-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Sort the bars from the largest mean gain to the smallest. Add a title, an axis label, a subtitle that states the main finding, and a caption that names the source of the data and says which flights are left out. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutate-arrange-and-join-12-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of the mean gain in minutes of flights from New York City in 2023 to the 10 busiest destination airports, sorted from San Francisco International Airport at the top to Miami International Airport at the bottom. Of the 10 busiest destinations, flights to San Francisco made up the most time, almost 16 minutes."
+flights |>
+  mutate(gain = dep_delay - arr_delay) |>
+  group_by(dest) |>
+  summarize(num_flights = n(),
+            mean_gain = mean(gain, na.rm = TRUE)) |>
+  slice_max(num_flights, n = 10) |>
+  inner_join(airports, by = c("dest" = "faa")) |>
+  select(airport_name = name, num_flights, mean_gain) |>
+  ggplot(aes(x = mean_gain, y = fct_reorder(airport_name, mean_gain))) +
+  geom_col() +
+  theme_minimal() +
+  theme(plot.title.position = "plot") +
+  labs(title = "Mean Gain of Flights from New York City, 2023",
+       subtitle = "Of the 10 busiest destinations, flights to San Francisco made up the most time, almost 16 minutes",
+       x = "Mean Gain (minutes)",
+       y = NULL,
+       caption = "Source: Bureau of Transportation Statistics, via the nycflights23 package.\nFlights with no arrival delay recorded, most of them canceled, are left out.")
+```
+
+###
+
+The mean gain at the 10 busiest destinations ranged from 6.48 minutes, for Miami, to 15.8 minutes, for San Francisco. Key variables are almost always identification variables that uniquely identify the observational units, which ensures that rows in both data frames are appropriately matched during the join.
+
+## Summary
+
+This tutorial covered [Chapter 3: Data Wrangling](https://moderndive.com/v2/03-wrangling.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You have learned how to chain data transformations together with the pipe operator, how to filter rows, summarize variables, group rows, create new variables, sort rows, and join two data frames, and why a missing value calls for a question before it calls for `na.rm = TRUE`.
+
+Using these verbs and the pipe `|>` operator, you'll be able to write easily legible code to perform almost all the data wrangling and data transformation necessary for the rest of this book.
+
+For more examples of using the **dplyr** package for data wrangling, read the [Data transformation](https://r4ds.hadley.nz/data-transform.html) and [Joins](https://r4ds.hadley.nz/joins.html) chapters of *R for Data Science*.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two finished plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two finished plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/data-wrangling/blob/main/analysis.qmd
+```
+
+###
+
+The data frames included in the **nycflights23** package are in a form that minimizes redundancy of data: `flights` saves only the `carrier` code, and `airlines` holds each airline's name. The process of decomposing data frames into less redundant tables without losing information is called *normalization*.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd. Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/data-wrangling/
+```
+
+###
+
+Both **dplyr** and SQL use such *normal forms*. Given that they share such commonalities, once you learn either of these two tools, you can learn the other very easily.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "data-wrangling")
+```
