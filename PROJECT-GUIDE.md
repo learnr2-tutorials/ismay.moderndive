@@ -68,8 +68,7 @@ Each chapter's tutorial:
   prints the package's `almonds_sample_100` and then overwrites it.
 - **Coefficients are rounded**, as the style rules' table asks for their standard
   errors: usually `lm(...) |> coef() |> round(3)`, with the rounding stated in the
-  prompt. (`simple-linear-regression` still shows unrounded coefficients: *not yet
-  done*.)
+  prompt.
 - **Models are one pipe**, such as `lm(...) |> get_regression_points()`, not saved to
   an intermediate name. Use `drop_na()` where the book uses `na.omit()`.
 - **`almonds_bowl` weights are not exact tenths.** The help page says weights are to

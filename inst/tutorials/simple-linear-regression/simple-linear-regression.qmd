@@ -327,7 +327,7 @@ Most life expectancy entries appear to fall between 70 and 80 years, while most 
 
 ### Exercise 8
 
-Replace the code in that chunk so that it fits a linear regression of `fert_rate` on `life_exp` and shows the regression's two coefficients. Render.
+Replace the code in that chunk so that it fits a linear regression of `fert_rate` on `life_exp` and shows the regression's two coefficients, rounded to three decimal places. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -335,7 +335,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: one-numerical-explanatory-variable-8
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it fits a linear regression of fert_rate on life_exp and shows the regression's two coefficients. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it fits a linear regression of fert_rate on life_exp and shows the regression's two coefficients, rounded to three decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -347,7 +347,8 @@ learnr2::question(
 #| label: one-numerical-explanatory-variable-8-answer
 #| echo: true
 lm(fert_rate ~ life_exp, data = UN_data_ch5) |>
-  coef()
+  coef() |>
+  round(3)
 ```
 
 ###
@@ -746,7 +747,7 @@ Using Africa's mean life expectancy of 66.3 as a *baseline for comparison*, Euro
 
 ### Exercise 7
 
-Replace the code in that chunk so that it fits a linear regression of `life_exp` on `continent` and shows the regression's coefficients. Render.
+Replace the code in that chunk so that it fits a linear regression of `life_exp` on `continent` and shows the regression's coefficients, rounded to one decimal place. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -754,7 +755,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: one-categorical-explanatory-variable-7
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it fits a linear regression of life_exp on continent and shows the regression's coefficients. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it fits a linear regression of life_exp on continent and shows the regression's coefficients, rounded to one decimal place. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -766,12 +767,13 @@ learnr2::question(
 #| label: one-categorical-explanatory-variable-7-answer
 #| echo: true
 lm(life_exp ~ continent, data = gapminder2022) |>
-  coef()
+  coef() |>
+  round(1)
 ```
 
 ###
 
-The intercept, 66.31, is Africa's mean life expectancy, and each of the other five coefficients is an *offset* from that baseline: Europe's mean is 66.31 + 13.60 = 79.91 years. Africa is the baseline for no other reason than it comes first alphabetically, and the **[forcats](https://forcats.tidyverse.org/)** package can make another continent the baseline by changing the order of the factor's levels.
+The intercept, 66.3, is Africa's mean life expectancy, and each of the other five coefficients is an *offset* from that baseline: Europe's mean is 66.3 + 13.6 = 79.9 years. Africa is the baseline for no other reason than it comes first alphabetically, and the **[forcats](https://forcats.tidyverse.org/)** package can make another continent the baseline by changing the order of the factor's levels.
 
 ### Exercise 8
 
@@ -890,7 +892,7 @@ lm(life_exp ~ continent, data = gapminder2022) |>
 
 ###
 
-Three of the five, Algeria, Libya, and Tunisia, are in North Africa, with life expectancies of 77 to 78 years, more than 10 years above Africa's mean of 66.31. A continent's mean hides large differences within it, here between North Africa and the countries south of the Sahara.
+Three of the five, Algeria, Libya, and Tunisia, are in North Africa, with life expectancies of 77 to 78 years, more than 10 years above Africa's mean of 66.3. A continent's mean hides large differences within it, here between North Africa and the countries south of the Sahara.
 
 ### Exercise 12
 
