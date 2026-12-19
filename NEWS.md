@@ -1,5 +1,9 @@
 # ismay.moderndive (development version)
 
+* Added the tutorial for Chapter 10, *Inference for Regression* (`inference-
+  for-regression`): Old Faithful eruptions, and coffee quality by continent of
+  origin.
+
 * Added the tutorial for Chapter 11, *Tell Your Story with Data* (`tell-your-
   story`): Seattle house prices, and US births on Friday the 13th.
 

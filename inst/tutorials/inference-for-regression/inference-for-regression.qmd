@@ -1,0 +1,1182 @@
+---
+title: "Inference for Regression"
+subtitle: "Confidence intervals, hypothesis tests, and the LINE conditions: each extra second of an Old Faithful eruption adds about 0.37 minutes to the wait, and a coffee's continent of origin matters in a t-test but not in a permutation test."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 10
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(moderndive)
+library(infer)
+library(GGally)
+knitr::opts_chunk$set(out.width = "90%")
+
+coffee_data <- coffee_quality |>
+  select(aroma, flavor, moisture_percentage, continent_of_origin,
+         total_cup_points) |>
+  mutate(continent_of_origin = as.factor(continent_of_origin))
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 10: Inference for Regression](https://moderndive.com/v2/10-inference-for-regression.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You will learn how to read a regression table's standard errors, confidence intervals, and $p$-values, how to check the **LINE** conditions with residual plots, how to get the same answers by simulation with bootstrap resampling and permutation tests, and why a theory-based test and a permutation test of the same partial slope can disagree.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `inference-for-regression`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Inference for Regression"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named inference-for-regression. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Inference for Regression\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+We will show that when applying the linear regression methods introduced earlier on sample data, we can gain insight into the relationships between the response and explanatory variables of an entire population. The tools are the confidence intervals and hypothesis tests of the two tutorials before this one, now applied to slopes.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads the **[tidyverse](https://www.tidyverse.org/)**, **[moderndive](https://moderndive.github.io/moderndive/)**, **[infer](https://infer.tidymodels.org/)**, and **[GGally](https://ggobi.github.io/ggally/)**, with `#| message: false` so the startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads the tidyverse, moderndive, infer, and GGally, with #| message: false so the startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(moderndive)
+library(infer)
+library(GGally)
+```
+
+###
+
+**infer** carries out the book's simulation-based inference, bootstrap confidence intervals and permutation tests, in four verbs: specify, hypothesize, generate, and calculate. **GGally** extends **[ggplot2](https://ggplot2.tidyverse.org/)** with plots such as the scatterplot matrix, which shows every pair of variables at once.
+
+## Inference for simple linear regression
+
+We use data collected from the Old Faithful Geyser in Yellowstone National Park in Wyoming, USA, by volunteers who saved it on the website [GeyserTimes](https://geysertimes.org/) between June 1st, 2024 and August 19th, 2024. The duration of the current eruption can help determine fairly well the waiting time to the next eruption.
+
+### Exercise 1
+
+Start a new chunk that prints `old_faithful_2024`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-simple-linear-regression-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that prints old_faithful_2024. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-1-answer
+#| echo: true
+old_faithful_2024
+```
+
+###
+
+This dataset contains the `duration` of the geyser eruption in seconds and the `waiting` time to the next eruption in minutes. By looking at the first row we can tell, for example, that an eruption on August 19, 2024, at 5:38 AM lasted 235 seconds, and the waiting time for the next eruption was 180 minutes.
+
+### Exercise 2
+
+Replace the code in that chunk with a scatterplot of `waiting` against `duration`. Make the points partly transparent, so that points on top of each other show up darker. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: inference-for-simple-linear-regression-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a scatterplot of waiting against duration. Make the points partly transparent, so that points on top of each other show up darker. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-2-answer
+#| echo: true
+#| fig-alt: "Scatterplot of waiting against duration for 114 eruptions. Short eruptions of 100 to 150 seconds cluster at the lower left, most with waits between 100 and 125 minutes, long eruptions of 200 to 300 seconds cluster at the upper right, and only a few points fall in between."
+old_faithful_2024 |>
+  ggplot(aes(x = duration, y = waiting)) +
+  geom_point(alpha = 0.3)
+```
+
+###
+
+The relationship seems positive and, to some extent, linear. The points also fall into two clusters, short eruptions at the lower left and long ones at the upper right, with only a few in between.
+
+### Exercise 3
+
+Replace the code in that chunk so that it splits the eruptions into those shorter than 180 seconds (three minutes) and the rest, and shows the number of eruptions in each group and their average `waiting` time. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-simple-linear-regression-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it splits the eruptions into those shorter than 180 seconds (three minutes) and the rest, and shows the number of eruptions in each group and their average waiting time. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-3-answer
+#| echo: true
+old_faithful_2024 |>
+  group_by(short_eruption = duration < 180) |>
+  summarize(n = n(), mean_waiting = mean(waiting))
+```
+
+###
+
+The 28 short eruptions are followed by waits of about 122 minutes on average, and the 86 long ones by waits of about 173 minutes. So the length of an eruption carries real information about the wait that follows it, which is what a regression slope measures.
+
+### Exercise 4
+
+Replace the code in that chunk so that it fits a linear model of `waiting` with `duration` as the explanatory variable, and shows its coefficients, rounded to three decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-simple-linear-regression-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits a linear model of waiting with duration as the explanatory variable, and shows its coefficients, rounded to three decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-4-answer
+#| echo: true
+lm(waiting ~ duration, data = old_faithful_2024) |>
+  coef() |>
+  round(3)
+```
+
+###
+
+Based on these data and assuming the linear model is appropriate, we can say that for every additional second that an eruption lasts, the waiting time to the next eruption increases, on average, by 0.37 minutes. Any eruption lasts longer than zero seconds, so the intercept, 79.459, has no meaningful interpretation in this example.
+
+### Exercise 5
+
+Replace the code in that chunk so that it fits the same model and shows its residual standard deviation, $s$, rounded to three decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-simple-linear-regression-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits the same model and shows its residual standard deviation, s, rounded to three decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-5-answer
+#| echo: true
+lm(waiting ~ duration, data = old_faithful_2024) |>
+  sigma() |>
+  round(3)
+```
+
+###
+
+In the population model $Y = \beta_0 + \beta_1 \cdot X + \epsilon$, the *error term* $\epsilon$ accounts for the portion of $Y$ that is not explained by the line, and $s$ estimates its standard deviation, $\sigma$. We roughly expect the waiting time for the next eruption to be 20.37 minutes away from the regression line value, on average.
+
+### Exercise 6
+
+Replace the code in that chunk so that it fits the same model and shows its regression table, with standard errors, test statistics, $p$-values, and confidence intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-simple-linear-regression-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits the same model and shows its regression table, with standard errors, test statistics, p-values, and confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-6-answer
+#| echo: true
+lm(waiting ~ duration, data = old_faithful_2024) |>
+  get_regression_table()
+```
+
+###
+
+We are 95% confident that the population slope $\beta_1$ is a number between 0.307 and 0.435. The `p_value` of 0 is for the test of $H_0: \beta_1 = 0$, so we reject the null hypothesis that there is no linear relationship between `duration` and `waiting` times.
+
+### Exercise 7
+
+Replace the code in that chunk so that it fits the same model and shows the observed `waiting` time, the fitted value, and the residual for every eruption. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-simple-linear-regression-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits the same model and shows the observed waiting time, the fitted value, and the residual for every eruption. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-7-answer
+#| echo: true
+lm(waiting ~ duration, data = old_faithful_2024) |>
+  get_regression_points()
+```
+
+###
+
+Residuals can be thought of as rough estimates of the error terms. Since many of the assumptions of the linear model are related to the error terms, we can check these assumptions by studying the residuals.
+
+### Exercise 8
+
+Replace the code in that chunk with a residual plot: a scatterplot of the residuals against the fitted values, with a horizontal line at zero. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: inference-for-simple-linear-regression-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a residual plot: a scatterplot of the residuals against the fitted values, with a horizontal line at zero. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-8-answer
+#| echo: true
+#| fig-alt: "Scatterplot of residual against waiting_hat for 114 eruptions, with a blue horizontal line at zero. The points form clusters rather than an even cloud: a group at fitted values near 120 minutes and a larger group from 160 to 190 minutes, which splits into one band above the line and one below it."
+lm(waiting ~ duration, data = old_faithful_2024) |>
+  get_regression_points() |>
+  ggplot(aes(x = waiting_hat, y = residual)) +
+  geom_point() +
+  geom_hline(yintercept = 0, color = "blue")
+```
+
+###
+
+There are four elements to check, which spell **LINE**: **L**inearity of relationship between variables, **I**ndependence of each of the response values, **N**ormality of the error terms, and **E**quality or constancy of the variance. This residual plot is not a *null* plot, a cloud of points with no pattern, since the long eruptions split into one band above zero and one below it, but there are not clear systematic trends in any direction or the appearance of a non-linear relationship.
+
+### Exercise 9
+
+Replace the plot with a QQ-plot of the residuals, with a reference line. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: inference-for-simple-linear-regression-9
+#| echo: false
+learnr2::question(
+  "Replace the plot with a QQ-plot of the residuals, with a reference line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-9-answer
+#| echo: true
+#| fig-alt: "QQ-plot of the 114 residuals against normal quantiles, with a reference line. The points follow the line closely in the middle and bend away from it at both ends, where the residuals are less extreme than the line predicts."
+lm(waiting ~ duration, data = old_faithful_2024) |>
+  get_regression_points() |>
+  ggplot(aes(sample = residual)) +
+  geom_qq() +
+  geom_qq_line()
+```
+
+###
+
+The QQ-plot creates a scatterplot of the quantiles (or percentiles) of the residuals against the quantiles of a normal distribution, so if the residuals follow approximately a normal distribution, the points fall close to a straight line. These points are not exactly on the reference line but they do not deviate much from it either, so the **N**ormality condition looks reasonable.
+
+### Exercise 10
+
+Replace the plot with a scatterplot of the residuals against the `date` of each eruption, with a horizontal line at zero. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: inference-for-simple-linear-regression-10
+#| echo: false
+learnr2::question(
+  "Replace the plot with a scatterplot of the residuals against the date of each eruption, with a horizontal line at zero. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of residual against date from June to August 2024, with a blue horizontal line at zero. The points are scattered evenly above and below the line across the whole summer, with no trend or pattern over time."
+lm(waiting ~ duration, data = old_faithful_2024) |>
+  get_regression_points(ID = "date") |>
+  ggplot(aes(x = date, y = residual)) +
+  geom_point() +
+  geom_hline(yintercept = 0, color = "blue")
+```
+
+###
+
+The plot of residuals against time (`date`) seems to be a null plot, so the residuals do not exhibit any evidence of dependency. While data collected by volunteers are not a random sample, as the volunteers could introduce some sort of bias, the eruptions selected by the volunteers had no specific patterns.
+
+### Exercise 11
+
+Replace the code in that chunk so that it builds a bootstrap distribution of the slope from 1,000 resamples of `old_faithful_2024`, and shows its 95% confidence interval by the percentile method. Set the seed to 76 first, so that your numbers match ours. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-simple-linear-regression-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it builds a bootstrap distribution of the slope from 1,000 resamples of old_faithful_2024, and shows its 95% confidence interval by the percentile method. Set the seed to 76 first, so that your numbers match ours. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-11-answer
+#| echo: true
+set.seed(76)
+old_faithful_2024 |>
+  specify(waiting ~ duration) |>
+  generate(reps = 1000, type = "bootstrap") |>
+  calculate(stat = "slope") |>
+  get_confidence_interval(type = "percentile", level = 0.95)
+```
+
+###
+
+The bootstrapping with replacement is done *row-by-row*, so the original pairs of `waiting` and `duration` values are always kept together. The percentile interval, 0.309 to 0.425, is close to the theory-based interval of 0.307 to 0.435 in the regression table.
+
+### Exercise 12
+
+Replace the code in that chunk so that it tests $H_0: \beta_1 = 0$ with a permutation test. Calculate the observed slope, then build a null distribution of the slope from 1,000 shuffles of `waiting`, saved as `null_distn_slope`, and show the two-sided $p$-value. Set the seed to 76 just before the shuffles. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-simple-linear-regression-12
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it tests H0: beta_1 = 0 with a permutation test. Calculate the observed slope, then build a null distribution of the slope from 1,000 shuffles of waiting, saved as null_distn_slope, and show the two-sided p-value. Set the seed to 76 just before the shuffles. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-12-answer
+#| echo: true
+observed_slope <- old_faithful_2024 |>
+  specify(waiting ~ duration) |>
+  calculate(stat = "slope")
+
+set.seed(76)
+null_distn_slope <- old_faithful_2024 |>
+  specify(waiting ~ duration) |>
+  hypothesize(null = "independence") |>
+  generate(reps = 1000, type = "permute") |>
+  calculate(stat = "slope")
+
+null_distn_slope |>
+  get_p_value(obs_stat = observed_slope, direction = "both")
+```
+
+###
+
+If $\beta_1 = 0$, there is no relationship between `waiting` and `duration` in our "hypothesized universe," so we can shuffle the `waiting` variable to no consequence. The warning is fair: with 1,000 shuffles, a $p$-value of 0 means only that no shuffle gave a slope as extreme as 0.371, not that such a slope is impossible.
+
+### Exercise 13
+
+Replace the line that shows the $p$-value with a plot of `null_distn_slope`, with the observed slope marked and the area beyond it shaded. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: inference-for-simple-linear-regression-13
+#| echo: false
+learnr2::question(
+  "Replace the line that shows the p-value with a plot of null_distn_slope, with the observed slope marked and the area beyond it shaded. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-13-answer
+#| echo: true
+#| fig-alt: "Histogram titled Simulation-Based Null Distribution of 1,000 shuffled slopes, bell-shaped and centered at zero, running from about -0.15 to 0.15. A red vertical line marks the observed slope of 0.371, far to the right of every bar."
+observed_slope <- old_faithful_2024 |>
+  specify(waiting ~ duration) |>
+  calculate(stat = "slope")
+
+set.seed(76)
+null_distn_slope <- old_faithful_2024 |>
+  specify(waiting ~ duration) |>
+  hypothesize(null = "independence") |>
+  generate(reps = 1000, type = "permute") |>
+  calculate(stat = "slope")
+
+visualize(null_distn_slope) +
+  shade_p_value(obs_stat = observed_slope, direction = "both")
+```
+
+###
+
+Notice how the null distribution is centered at $b_1 = 0$, because in our hypothesized universe there is no relationship between `waiting` and `duration`. The observed slope of 0.371, the red line, falls far to the right of all 1,000 shuffled slopes.
+
+### Exercise 14
+
+Improve the plot. Add a title, axis labels with units, a subtitle that states the main finding, and a caption that names the source of the data and its dates. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: inference-for-simple-linear-regression-14
+#| echo: false
+learnr2::question(
+  "Improve the plot. Add a title, axis labels with units, a subtitle that states the main finding, and a caption that names the source of the data and its dates. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-simple-linear-regression-14-answer
+#| echo: true
+#| fig-alt: "Histogram of 1,000 slopes of waiting time on eruption duration from shuffled Old Faithful data, centered at zero and running from about -0.15 to 0.15 minutes per second. A red line marks the observed slope of 0.371, and none of the shuffled slopes comes near it."
+observed_slope <- old_faithful_2024 |>
+  specify(waiting ~ duration) |>
+  calculate(stat = "slope")
+
+set.seed(76)
+null_distn_slope <- old_faithful_2024 |>
+  specify(waiting ~ duration) |>
+  hypothesize(null = "independence") |>
+  generate(reps = 1000, type = "permute") |>
+  calculate(stat = "slope")
+
+visualize(null_distn_slope) +
+  shade_p_value(obs_stat = observed_slope, direction = "both") +
+  theme_minimal() +
+  labs(title = "Null Distribution of the Old Faithful Slope",
+       subtitle = "None of 1,000 shuffled slopes comes near the observed\n0.371 minutes of waiting per second of eruption",
+       x = "Slope of Waiting Time on Duration (minutes per second)",
+       y = "Number of Shuffles",
+       caption = "Source: GeyserTimes volunteers, June to August 2024,\nvia the moderndive package")
+```
+
+###
+
+When the conditions for inference for regression are met and the null distribution has a bell shape, we are likely to see similar results between the simulation-based results and the theory-based results shown in the regression table. Here both give a $p$-value of 0, and both 95% confidence intervals run from about 0.31 to about 0.43.
+
+### Exercise 15
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Test the Old Faithful regression slope
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: inference-for-simple-linear-regression-15
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Test the Old Faithful regression slope In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+5e2d8a7 (HEAD -> main, origin/main) Test the Old Faithful regression slope
+c41b9f0 Initial commit
+```
+
+###
+
+The two-sample difference in means can be represented in the regression framework by using a dummy variable to represent the two groups. In `movies_sample`, a regression of `rating` on `genre` gives a `genre-Romance` estimate of 1.05, the difference in mean ratings between Romance and Action movies, with a `p_value` of 0.005.
+
+## Inference for multiple linear regression
+
+To illustrate inference for multiple regression, we use the `coffee_quality` data frame from the **moderndive** package. We regress `total_cup_points` on the numerical explanatory variables `aroma`, `flavor`, and `moisture_percentage` and the categorical explanatory variable `continent_of_origin`.
+
+### Exercise 1
+
+Keep your finished plot. Start a new chunk that prints `coffee_quality`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-multiple-linear-regression-1
+#| echo: false
+learnr2::question(
+  "Keep your finished plot. Start a new chunk that prints coffee_quality. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-multiple-linear-regression-1-answer
+#| echo: true
+coffee_quality
+```
+
+###
+
+This dataset from the Coffee Quality Institute contains information about coffee rating scores based on ten different attributes: `aroma`, `flavor`, `aftertaste`, `acidity`, `body`, `balance`, `uniformity`, `clean_cup`, `sweetness`, and `overall`. Each of the 207 rows is one coffee, and its `total_cup_points` is the sum of those ten scores.
+
+### Exercise 2
+
+Replace the code in that chunk so that it creates `coffee_data` from `coffee_quality`, keeping `aroma`, `flavor`, `moisture_percentage`, `continent_of_origin`, and `total_cup_points`, and making `continent_of_origin` a factor. Print `coffee_data`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-multiple-linear-regression-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it creates coffee_data from coffee_quality, keeping aroma, flavor, moisture_percentage, continent_of_origin, and total_cup_points, and making continent_of_origin a factor. Print coffee_data. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-multiple-linear-regression-2-answer
+#| echo: true
+coffee_data <- coffee_quality |>
+  select(aroma, flavor, moisture_percentage, continent_of_origin,
+         total_cup_points) |>
+  mutate(continent_of_origin = as.factor(continent_of_origin))
+
+coffee_data
+```
+
+Every model in this topic uses `coffee_data`. If yours has a different number of rows or different columns, replace your code with ours.
+
+###
+
+By looking at the fourth row we can tell, for example, that the `total_cup_points` are 87.2 with `aroma` score equal to 8.08 points, `flavor` score equal to 8.17 points, `moisture_percentage` equal to 11.8%, and North America is the `continent_of_origin`. A factor's levels run in alphabetical order unless we say otherwise, so `Africa` is the first level of `continent_of_origin`.
+
+### Exercise 3
+
+Replace the line that prints `coffee_data` with summary statistics for all five of its variables. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-multiple-linear-regression-3
+#| echo: false
+learnr2::question(
+  "Replace the line that prints coffee_data with summary statistics for all five of its variables. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-multiple-linear-regression-3-answer
+#| echo: true
+coffee_data <- coffee_quality |>
+  select(aroma, flavor, moisture_percentage, continent_of_origin,
+         total_cup_points) |>
+  mutate(continent_of_origin = as.factor(continent_of_origin))
+
+coffee_data |>
+  tidy_summary()
+```
+
+###
+
+Observe that we have a sample of 207 observations, the `total_cup_points` ranges from 78 to 89.3, the average `aroma` score was 7.72, and the median `flavor` score was 7.75. But the minimum `moisture_percentage` is 0, far below its first quartile of 10.1.
+
+### Exercise 4
+
+Delete the line that shows the summary statistics, so that the chunk only creates `coffee_data`. Start a new chunk that shows the five coffees with the lowest `moisture_percentage`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-multiple-linear-regression-4
+#| echo: false
+learnr2::question(
+  "Delete the line that shows the summary statistics, so that the chunk only creates coffee_data. Start a new chunk that shows the five coffees with the lowest moisture_percentage. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-multiple-linear-regression-4-answer
+#| echo: true
+coffee_data |>
+  slice_min(moisture_percentage, n = 5, with_ties = FALSE)
+```
+
+###
+
+One coffee, from North America, has a moisture of 0%, while the next lowest has 8.1%. A coffee bean with no water in it at all is hard to believe, so this 0 is most likely a missing value recorded as zero, and it stays in the data, as it does in the book.
+
+### Exercise 5
+
+Replace the code in that chunk with a scatterplot matrix of all five variables in `coffee_data`, with a plot for every pair of variables. Add `#| message: false` to the chunk, so that the messages the plot prints stay out of the rendered page. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: inference-for-multiple-linear-regression-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a scatterplot matrix of all five variables in coffee_data, with a plot for every pair of variables. Add #| message: false to the chunk, so that the messages the plot prints stay out of the rendered page. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-multiple-linear-regression-5-answer
+#| echo: true
+#| message: false
+#| fig-alt: "Scatterplot matrix of aroma, flavor, moisture_percentage, continent_of_origin, and total_cup_points, with density curves on the diagonal and correlations above it. Total cup points rises steeply with aroma (correlation 0.869) and flavor (0.939), aroma and flavor are correlated at 0.823, and moisture_percentage has correlations near zero and one point at zero, far from the rest."
+coffee_data |>
+  ggpairs()
+```
+
+###
+
+When plotting `total_cup_points` against `aroma` or `flavor`, we observe a strong and positive linear relationship. The plot of `total_cup_points` against `moisture_percentage` does not provide much information and it appears that these variables are not associated in any way, but we observe an outlying observation for `moisture_percentage` around zero.
+
+### Exercise 6
+
+Keep your scatterplot matrix. Start a new chunk that fits a linear model of `total_cup_points` with `aroma`, `flavor`, `moisture_percentage`, and `continent_of_origin` as explanatory variables, and no interactions, and shows its regression table. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-multiple-linear-regression-6
+#| echo: false
+learnr2::question(
+  "Keep your scatterplot matrix. Start a new chunk that fits a linear model of total_cup_points with aroma, flavor, moisture_percentage, and continent_of_origin as explanatory variables, and no interactions, and shows its regression table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-multiple-linear-regression-6-answer
+#| echo: true
+lm(total_cup_points ~ aroma + flavor + moisture_percentage + continent_of_origin,
+   data = coffee_data) |>
+  get_regression_table()
+```
+
+###
+
+If for a given coffee we increase the `flavor` score by one unit, keeping all the other regressors fixed to some level, the `total_cup_points` would increase by 4.32 units, on average. The `p_value` for `moisture_percentage`, 0.787, gives no evidence that it helps once the other regressors are in the model.
+
+### Exercise 7
+
+Replace the model in that chunk with one that uses only `aroma` and `moisture_percentage`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-multiple-linear-regression-7
+#| echo: false
+learnr2::question(
+  "Replace the model in that chunk with one that uses only aroma and moisture_percentage. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-multiple-linear-regression-7-answer
+#| echo: true
+lm(total_cup_points ~ aroma + moisture_percentage, data = coffee_data) |>
+  get_regression_table()
+```
+
+###
+
+The partial slope for `aroma` jumps from 1.73 to 5.23 once `flavor` leaves the model, since `aroma` and `flavor` are correlated at 0.823 and `aroma` now takes credit for both. Any results, conclusions, and interpretations of a regressor are only valid for the model used.
+
+### Exercise 8
+
+Replace the code in that chunk with an ANOVA test that compares two models of `total_cup_points`: a reduced model with `aroma`, `flavor`, and `moisture_percentage`, and a full model that adds `continent_of_origin`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-multiple-linear-regression-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with an ANOVA test that compares two models of total_cup_points: a reduced model with aroma, flavor, and moisture_percentage, and a full model that adds continent_of_origin. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-multiple-linear-regression-8-answer
+#| echo: true
+anova(
+  lm(total_cup_points ~ aroma + flavor + moisture_percentage, data = coffee_data),
+  lm(total_cup_points ~ aroma + flavor + moisture_percentage + continent_of_origin,
+     data = coffee_data)
+)
+```
+
+###
+
+The degrees of freedom are 3, because we are testing three coefficients at the same time, and the test statistic is $F = 4.83$ with a $p$-value of 0.003, so the full model is needed. When we are testing for the inclusion of a factor in the model, we always need to test all the factor levels at once.
+
+### Exercise 9
+
+Replace the code in that chunk so that it fits a model of `total_cup_points` with `aroma`, `flavor`, and `continent_of_origin`, leaving out `moisture_percentage`, and draws a residual plot: the residuals against the fitted values, with a horizontal line at zero. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: inference-for-multiple-linear-regression-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits a model of total_cup_points with aroma, flavor, and continent_of_origin, leaving out moisture_percentage, and draws a residual plot: the residuals against the fitted values, with a horizontal line at zero. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-multiple-linear-regression-9-answer
+#| echo: true
+#| fig-alt: "Scatterplot of residual against total_cup_points_hat for 207 coffees, with a blue horizontal line at zero. The points form an even cloud, mostly between -1 and 1, across all fitted values, with one point near -1.9 at a fitted value of about 80."
+lm(total_cup_points ~ aroma + flavor + continent_of_origin, data = coffee_data) |>
+  get_regression_points() |>
+  ggplot(aes(x = total_cup_points_hat, y = residual)) +
+  geom_point() +
+  geom_hline(yintercept = 0, color = "blue")
+```
+
+###
+
+The plot of residuals against fitted values appears to be close to a null plot, which supports the **L**inearity condition, and the vertical dispersion seems to be fairly uniform for any fitted values, which supports **E**qual variance. The lowest point, a residual of about -1.9, belongs to the lowest-scoring coffee in the data, at 78 points.
+
+### Exercise 10
+
+Replace the code in that chunk so that it computes 95% confidence intervals for every coefficient of the full model from Exercise 6 by bootstrapping. Calculate the observed coefficients first, then fit the model to 1,000 bootstrap resamples of `coffee_data`, and show the percentile intervals. Set the seed to 76 just before the resampling. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-multiple-linear-regression-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes 95% confidence intervals for every coefficient of the full model from Exercise 6 by bootstrapping. Calculate the observed coefficients first, then fit the model to 1,000 bootstrap resamples of coffee_data, and show the percentile intervals. Set the seed to 76 just before the resampling. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-multiple-linear-regression-10-answer
+#| echo: true
+observed_fit <- coffee_data |>
+  specify(total_cup_points ~ aroma + flavor + moisture_percentage +
+            continent_of_origin) |>
+  fit()
+
+set.seed(76)
+coffee_data |>
+  specify(total_cup_points ~ aroma + flavor + moisture_percentage +
+            continent_of_origin) |>
+  generate(reps = 1000, type = "bootstrap") |>
+  fit() |>
+  get_confidence_interval(level = 0.95, type = "percentile",
+                          point_estimate = observed_fit)
+```
+
+###
+
+The confidence intervals for `aroma` and `flavor` do not include 0, while the one for `moisture_percentage`, -0.093 to 0.042, does. The interval for North America, -0.558 to 0.013, includes 0 too, though the theory-based interval in the regression table, -0.524 to -0.023, did not.
+
+### Exercise 11
+
+Replace the code in that chunk so that it tests every coefficient of the same model with a permutation test. Keep the observed coefficients. Then fit the model to 1,000 shuffles of `total_cup_points`, saved as `null_distribution_mlr`, and show the two-sided $p$-values. Set the seed to 2024 just before the shuffles. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: inference-for-multiple-linear-regression-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it tests every coefficient of the same model with a permutation test. Keep the observed coefficients. Then fit the model to 1,000 shuffles of total_cup_points, saved as null_distribution_mlr, and show the two-sided p-values. Set the seed to 2024 just before the shuffles. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-multiple-linear-regression-11-answer
+#| echo: true
+observed_fit <- coffee_data |>
+  specify(total_cup_points ~ aroma + flavor + moisture_percentage +
+            continent_of_origin) |>
+  fit()
+
+set.seed(2024)
+null_distribution_mlr <- coffee_data |>
+  specify(total_cup_points ~ aroma + flavor + moisture_percentage +
+            continent_of_origin) |>
+  hypothesize(null = "independence") |>
+  generate(reps = 1000, type = "permute") |>
+  fit()
+
+null_distribution_mlr |>
+  get_p_value(obs_stat = observed_fit, direction = "two-sided")
+```
+
+###
+
+The three continent terms had small theory-based $p$-values in the regression table, 0.001, 0.033, and 0.001, but their permutation $p$-values are large, 0.332, 0.56, and 0.352. Shuffling `total_cup_points` breaks its relationship with *all* the regressors at once, including the strong relationships with `aroma` and `flavor`, which makes the null distributions for the smaller continent effects wide, and their observed values no longer look unusual.
+
+### Exercise 12
+
+Replace the line that shows the $p$-values with a plot of the null distribution of every coefficient, with the observed coefficients marked and the areas beyond them shaded. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: inference-for-multiple-linear-regression-12
+#| echo: false
+learnr2::question(
+  "Replace the line that shows the p-values with a plot of the null distribution of every coefficient, with the observed coefficients marked and the areas beyond them shaded. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-multiple-linear-regression-12-answer
+#| echo: true
+#| fig-alt: "Seven histograms stacked in one column, one for the null distribution of each coefficient, with a red line at each observed value. The lines for flavor and the intercept fall far outside their histograms, the line for aroma falls in the far right tail of its histogram, and the lines for the three continents and moisture_percentage fall inside theirs."
+observed_fit <- coffee_data |>
+  specify(total_cup_points ~ aroma + flavor + moisture_percentage +
+            continent_of_origin) |>
+  fit()
+
+set.seed(2024)
+null_distribution_mlr <- coffee_data |>
+  specify(total_cup_points ~ aroma + flavor + moisture_percentage +
+            continent_of_origin) |>
+  hypothesize(null = "independence") |>
+  generate(reps = 1000, type = "permute") |>
+  fit()
+
+visualize(null_distribution_mlr) +
+  shade_p_value(obs_stat = observed_fit, direction = "two-sided")
+```
+
+###
+
+From these visualizations, we can surmise that `flavor` is statistically significant, as its observed test statistic falls far to the right of the null distribution. The seven panels are squeezed into one column, though, and the intercept, which says nothing about the regressors, takes up a panel of its own.
+
+### Exercise 13
+
+Improve the plot. Leave out the intercept, and lay the other six coefficients out as a grid of panels, each with its own scales and a readable name, such as "North America" for `continent_of_originNorth America`. Mark each observed coefficient with a red line. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source of the data. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: inference-for-multiple-linear-regression-13
+#| echo: false
+learnr2::question(
+  "Improve the plot. Leave out the intercept, and lay the other six coefficients out as a grid of panels, each with its own scales and a readable name, such as North America for continent_of_originNorth America. Mark each observed coefficient with a red line. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source of the data. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: inference-for-multiple-linear-regression-13-answer
+#| echo: true
+#| fig-alt: "Grid of six histograms, one for the null distribution of each partial slope of the coffee model from 1,000 shuffles of total cup points, with a red line at each observed value. The flavor line sits far to the right of its histogram and the aroma line in its far right tail, while the lines for Asia, North America, South America, and moisture percentage fall well inside their histograms."
+observed_fit <- coffee_data |>
+  specify(total_cup_points ~ aroma + flavor + moisture_percentage +
+            continent_of_origin) |>
+  fit()
+
+set.seed(2024)
+null_distribution_mlr <- coffee_data |>
+  specify(total_cup_points ~ aroma + flavor + moisture_percentage +
+            continent_of_origin) |>
+  hypothesize(null = "independence") |>
+  generate(reps = 1000, type = "permute") |>
+  fit()
+
+null_distribution_mlr |>
+  filter(term != "intercept") |>
+  left_join(rename(observed_fit, observed = estimate), by = "term") |>
+  mutate(term = term |>
+           str_remove("continent_of_origin") |>
+           str_replace("_", " ") |>
+           str_to_title()) |>
+  ggplot(aes(x = estimate)) +
+  geom_histogram(bins = 20) +
+  geom_vline(aes(xintercept = observed), color = "red") +
+  facet_wrap(~ term, scales = "free") +
+  theme_minimal() +
+  labs(title = "Permutation Null Distributions for the Coffee Model's Partial Slopes",
+       subtitle = "Against shuffled scores, flavor stands far out, aroma sits in the far tail,\nand the three continents of origin look like chance",
+       x = "Partial Slope (cup points)",
+       y = "Number of Shuffles",
+       caption = "Source: Coffee Quality Institute, via the moderndive package")
+```
+
+###
+
+The two approaches test slightly different things. The theory-based test asks about one partial slope while keeping the other regressors in the model, and so does the ANOVA test, which found that `continent_of_origin` adds to a model that already has `aroma`, `flavor`, and `moisture_percentage`, with a $p$-value of 0.003.
+
+## Summary
+
+This tutorial covered [Chapter 10: Inference for Regression](https://moderndive.com/v2/10-inference-for-regression.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You have learned how to read a regression table's standard errors, confidence intervals, and $p$-values, how to check the **LINE** conditions with residual plots, how to get the same answers by simulation with bootstrap resampling and permutation tests, and why a theory-based test and a permutation test of the same partial slope can disagree.
+
+Armed with regression modeling techniques, an understanding of sampling for inference, and tools for statistical inference like confidence intervals and hypothesis tests, you're now equipped to study the significance of relationships between variables in a wide array of data. Checking that the assumptions of the model are satisfied is a key component of regression analysis, and constructing and interpreting confidence intervals as well as conducting hypothesis tests are directly affected by whether or not assumptions are satisfied.
+
+For the specify, hypothesize, generate, and calculate workflow, including `fit()` for multiple regression, see the [**infer** website](https://infer.tidymodels.org/). For an example of a transformation that makes a relationship linear, read the book's [Appendix A](https://moderndive.com/v2/appendixa).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two finished plots and your scatterplot matrix. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two finished plots and your scatterplot matrix. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/inference-for-regression/blob/main/analysis.qmd
+```
+
+###
+
+When the **E**quality or constancy of the variance is not met, adjusting the variance by adding weights to individual observations may be possible if relevant information is available that makes those weights known. This method is called *weighted linear regression* or *weighted least squares*, and when the weights are unknown, one of the most popular alternatives is the *sandwich estimator*.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd. Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/inference-for-regression/
+```
+
+###
+
+ANOVA, or analysis of variance, compares the means of three or more groups, and it can be represented in the regression framework by using dummy variables to represent the groups. The traditional ANOVA results do not tell us which means are different from each other though, but the linear model does.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "inference-for-regression")
+```
