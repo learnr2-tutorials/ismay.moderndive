@@ -1,0 +1,1050 @@
+---
+title: "Tell Your Story with Data"
+subtitle: "Two case studies: Seattle house prices, where price rises fastest with size for houses in the best condition, and US births, which dip on weekends, spike on 9/9/99, and fall short on Friday the 13th."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 11
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(moderndive)
+library(fivethirtyeight)
+library(infer)
+knitr::opts_chunk$set(out.width = "90%")
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 11: Tell Your Story with Data](https://moderndive.com/v2/11-tell-your-story-with-data.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You will learn how to take a dataset through the full data science pipeline, from exploration through a log10 transformation and an interaction model to a prediction in dollars, and how to find, test, and tell the story hidden in ten years of US births.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `tell-your-story`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Tell Your Story with Data"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named tell-your-story. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Tell Your Story with Data\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+![](images/fig-moderndive-figure-conclusion.png){width=80% fig-alt="ModernDive flowchart: an arrow-connected pipeline showing import → tidy → understand (visualize, model) → communicate."}
+
+The *ModernDive* flowchart maps your journey through this book, and this tutorial is its last step. We believe that you should not only be able to "think with data," but also be able to "tell your story with data."
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads the **[tidyverse](https://www.tidyverse.org/)**, **[moderndive](https://moderndive.github.io/moderndive/)**, **[fivethirtyeight](https://fivethirtyeight-r.netlify.app/)**, and **[infer](https://infer.tidymodels.org/)**, with `#| message: false` so the startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads the tidyverse, moderndive, fivethirtyeight, and infer, with #| message: false so the startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(moderndive)
+library(fivethirtyeight)
+library(infer)
+```
+
+###
+
+These are the four packages of the whole book: the **tidyverse** for wrangling and visualizing, **moderndive** for modeling, **infer** for statistical inference, and **fivethirtyeight** for data. *ModernDive* co-authors Chester Ismay and Albert Y. Kim, along with Jennifer Chunn, created **fivethirtyeight**, which holds 129 datasets behind articles on the data journalism website FiveThirtyEight.
+
+## Seattle house prices
+
+[Kaggle.com](https://www.kaggle.com/) is a machine learning and predictive modeling competition website that hosts datasets uploaded by companies, governmental organizations, and other individuals. One of their datasets is the ["House Sales in King County, USA"](https://www.kaggle.com/datasets/harlfoxem/housesalesprediction), which is in the `house_prices` data frame included in the **moderndive** package.
+
+### Exercise 1
+
+Add a chunk that prints `house_prices`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: seattle-house-prices-1
+#| echo: false
+learnr2::question(
+  "Add a chunk that prints house_prices. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: seattle-house-prices-1-answer
+#| echo: true
+house_prices
+```
+
+###
+
+`house_prices` consists of sale prices of homes sold between May 2014 and May 2015 in King County, Washington, USA, which includes the greater Seattle metropolitan area. Each of the 21,613 rows is one sale, but `id` has only 21,436 distinct values, because some houses sold more than once.
+
+### Exercise 2
+
+Replace the code in that chunk so that it shows summary statistics for `price`, `sqft_living`, and `condition`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: seattle-house-prices-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows summary statistics for price, sqft_living, and condition. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: seattle-house-prices-2-answer
+#| echo: true
+house_prices |>
+  tidy_summary(columns = c(price, sqft_living, condition))
+```
+
+###
+
+Observe that the mean `price` of \$540,088 is larger than the median of \$450,000. This is because a small number of very expensive houses are inflating the average.
+
+### Exercise 3
+
+Replace the code in that chunk with a histogram of `price`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: seattle-house-prices-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a histogram of price. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: seattle-house-prices-3-answer
+#| echo: true
+#| fig-alt: "Histogram of price. Nearly all houses fall in a few tall bars below about 1.5 million dollars, and a long, nearly empty tail stretches right to about 8 million dollars."
+house_prices |>
+  ggplot(aes(x = price)) +
+  geom_histogram()
+```
+
+###
+
+Observe that the x-axis stretches out to 8 million dollars, even though there does not appear to be any houses close to that price. We say that the variable `price` is *right-skewed* as exhibited by the long right tail.
+
+### Exercise 4
+
+Replace the code in that chunk so that it shows the five most expensive houses, with just `price`, `sqft_living`, `condition`, and `zipcode`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: seattle-house-prices-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows the five most expensive houses, with just price, sqft_living, condition, and zipcode. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: seattle-house-prices-4-answer
+#| echo: true
+house_prices |>
+  slice_max(price, n = 5) |>
+  select(price, sqft_living, condition, zipcode)
+```
+
+###
+
+The most expensive house sold for \$7,700,000 and has 12,050 square feet of living space, more than six times the median of 1,910. The median is not as sensitive to such outlier house prices, which is why news about the real estate market generally report median house prices and not mean/average house prices.
+
+### Exercise 5
+
+Replace the code in that chunk so that it adds two columns to `house_prices`, saving the result as `house_prices`: `log10_price`, the log base 10 of `price`, and `log10_size`, the log base 10 of `sqft_living`. Then print `price`, `log10_price`, `sqft_living`, and `log10_size`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: seattle-house-prices-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it adds two columns to house_prices, saving the result as house_prices: log10_price, the log base 10 of price, and log10_size, the log base 10 of sqft_living. Then print price, log10_price, sqft_living, and log10_size. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: seattle-house-prices-5-answer
+#| echo: true
+house_prices <- house_prices |>
+  mutate(log10_price = log10(price),
+         log10_size = log10(sqft_living))
+
+house_prices |>
+  select(price, log10_price, sqft_living, log10_size)
+```
+
+Every plot and model in this topic uses these two new columns. If yours are named differently, replace your code with ours.
+
+###
+
+The house in the sixth row has `price` \$1,225,000, which is just above one million dollars, and since $10^6$ is one million, its `log10_price` is around 6.09. Log transformations allow us to alter the scale of a variable to focus on *multiplicative* changes instead of *additive* changes, as the book's [appendix on log10 transformations](https://moderndive.com/v2/91-appendixA.html#sec-appendix-log10-transformations) explains.
+
+### Exercise 6
+
+Delete the line that prints the four columns, so that the chunk only creates the new `house_prices`. Start a new chunk with a histogram of `log10_price`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: seattle-house-prices-6
+#| echo: false
+learnr2::question(
+  "Delete the line that prints the four columns, so that the chunk only creates the new house_prices. Start a new chunk with a histogram of log10_price. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: seattle-house-prices-6-answer
+#| echo: true
+#| fig-alt: "Histogram of log10_price, running from about 4.9 to 6.9. The bars form a single, roughly symmetric, bell-shaped hump centered near 5.65."
+house_prices |>
+  ggplot(aes(x = log10_price)) +
+  geom_histogram()
+```
+
+###
+
+Observe that after the transformation, the distribution is much less skewed, and in this case, more symmetric and more bell-shaped. The transformation has a similar effect on `log10_size`, but while in these two cases the resulting distributions are more symmetric and bell-shaped, this is not always necessarily the case.
+
+### Exercise 7
+
+Replace the code in that chunk with a scatterplot of `log10_price` against `log10_size`, with the points colored by `condition` and made nearly transparent, since there are 21,613 of them. Add a separate regression line for each `condition`, each with its own slope. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: seattle-house-prices-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a scatterplot of log10_price against log10_size, with the points colored by condition and made nearly transparent, since there are 21,613 of them. Add a separate regression line for each condition, each with its own slope. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: seattle-house-prices-7-answer
+#| echo: true
+#| fig-alt: "Scatterplot of log10_price against log10_size, colored by condition, with a separate regression line for each of the five conditions. All five lines rise from left to right, the condition 5 line most steeply, and the lines cross near the left end."
+house_prices |>
+  ggplot(aes(x = log10_size, y = log10_price, color = condition)) +
+  geom_point(alpha = 0.05) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE)
+```
+
+###
+
+There is a positive relationship between house price and size, meaning as houses are larger in size, they tend to be more expensive. This is an *interaction model*, where the regression line for each `condition` level has both a different slope and a different intercept.
+
+### Exercise 8
+
+Replace the separate lines with one regression line for each `condition`, all with the same slope. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: seattle-house-prices-8
+#| echo: false
+learnr2::question(
+  "Replace the separate lines with one regression line for each condition, all with the same slope. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: seattle-house-prices-8-answer
+#| echo: true
+#| fig-alt: "Scatterplot of log10_price against log10_size, colored by condition, with five parallel regression lines, one for each condition. The lines lie close together, with the condition 5 line on top."
+house_prices |>
+  ggplot(aes(x = log10_size, y = log10_price, color = condition)) +
+  geom_point(alpha = 0.05) +
+  geom_parallel_slopes(se = FALSE)
+```
+
+###
+
+With *model selection*, we should only favor more complex models if the additional complexity is *warranted*. The interaction model considers five intercepts and five slopes total, in contrast to this parallel slopes model, which considers five intercepts but only one common slope.
+
+### Exercise 9
+
+Go back to the separate regression lines, each with its own slope, and give each `condition` its own panel. Make the points less transparent, since each panel now holds fewer of them. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: seattle-house-prices-9
+#| echo: false
+learnr2::question(
+  "Go back to the separate regression lines, each with its own slope, and give each condition its own panel. Make the points less transparent, since each panel now holds fewer of them. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: seattle-house-prices-9-answer
+#| echo: true
+#| fig-alt: "Scatterplot of log10_price against log10_size in five panels, one for each condition, each with its own regression line. The panels for conditions 1 and 2 hold only a few scattered points, while condition 3 holds a dense cloud."
+house_prices |>
+  ggplot(aes(x = log10_size, y = log10_price, color = condition)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE) +
+  facet_wrap(~ condition)
+```
+
+###
+
+It is now much more apparent just how few houses are of condition 1 or 2: 30 and 172 of the 21,613, against 14,031 of condition 3. There is no universal right answer to which version of the plot is better: you need to make a choice depending on what you want to convey, and own that choice.
+
+### Exercise 10
+
+Replace the code in that chunk so that it fits the interaction model of `log10_price` with `log10_size`, `condition`, and their interaction, and shows its regression table, with a confidence interval and p-value for each term. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: seattle-house-prices-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits the interaction model of log10_price with log10_size, condition, and their interaction, and shows its regression table, with a confidence interval and p-value for each term. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: seattle-house-prices-10-answer
+#| echo: true
+lm(log10_price ~ log10_size * condition, data = house_prices) |>
+  get_regression_table()
+```
+
+###
+
+The "baseline for comparison" group is condition 1, since "1" comes first alphanumerically, so the slope for condition 5 houses is 0.690 + 0.310 = 1.000, the steepest of the five. With $\alpha = 0.05$, `log10_size` and the `log10_size:condition-5` interaction ($p$-value = 0.039) are the only regressors with a statistically significant relationship with `log10_price` in this theory-based model.
+
+### Exercise 11
+
+Say you're a realtor and someone calls you asking you how much their home will sell for. It is in condition 5 and has 1,900 square feet of living space. Replace the code in that chunk so that it uses the interaction model to predict this house's `log10_price`, and then converts that prediction to a price in dollars. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: seattle-house-prices-11
+#| echo: false
+learnr2::question(
+  "Say you're a realtor and someone calls you asking you how much their home will sell for. It is in condition 5 and has 1,900 square feet of living space. Replace the code in that chunk so that it uses the interaction model to predict this house's log10_price, and then converts that prediction to a price in dollars. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: seattle-house-prices-11-answer
+#| echo: true
+lm(log10_price ~ log10_size * condition, data = house_prices) |>
+  get_regression_points(newdata = tibble(log10_size = log10(1900),
+                                         condition = factor(5))) |>
+  mutate(price_hat = 10^log10_price_hat)
+```
+
+###
+
+The model's prediction, 5.724, is a `log10_price`, so to get a prediction in dollar units of `price`, we need to un-log it by taking a power of 10. Our predicted price for this home of condition 5 and of size 1,900 square feet is about \$530,000.
+
+### Exercise 12
+
+Replace the code in that chunk with the scatterplot from Exercise 7, nearly transparent points colored by `condition` with a separate regression line for each, but plot `price` against `sqft_living`, with both axes on a log10 scale. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: seattle-house-prices-12
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with the scatterplot from Exercise 7, nearly transparent points colored by condition with a separate regression line for each, but plot price against sqft_living, with both axes on a log10 scale. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: seattle-house-prices-12-answer
+#| echo: true
+#| fig-alt: "Scatterplot of price against sqft_living, both on log10 scales, colored by condition, with a separate regression line for each condition. The plot has the same shape as the one of log10_price against log10_size, but the axes are labeled 300 to 10000 and 1e+05 to 3e+06."
+house_prices |>
+  ggplot(aes(x = sqft_living, y = price, color = condition)) +
+  geom_point(alpha = 0.05) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE) +
+  scale_x_log10() +
+  scale_y_log10()
+```
+
+###
+
+The lines are the same interaction model, fit to the logged values, but the axes now read in square feet and dollars, which a reader who has never heard of a logarithm can follow. On a log10 scale, equal distances are equal multiplications: the step from 1e+05, \$100,000, to 1e+06, \$1,000,000, multiplies price by 10, just as the step from 1000 to 10000 multiplies size by 10.
+
+### Exercise 13
+
+Improve the plot. Show the price axis in dollars and the size axis with commas. Add a title, axis labels, a legend title that says condition 1 is poor and 5 is excellent, a subtitle that states the main finding, and a caption naming the source of the data and its dates. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: seattle-house-prices-13
+#| echo: false
+learnr2::question(
+  "Improve the plot. Show the price axis in dollars and the size axis with commas. Add a title, axis labels, a legend title that says condition 1 is poor and 5 is excellent, a subtitle that states the main finding, and a caption naming the source of the data and its dates. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: seattle-house-prices-13-answer
+#| echo: true
+#| fig-alt: "Scatterplot of sale price against living space for King County houses, both on log scales, colored by condition, with a separate regression line for each condition. Bigger houses sell for more in every condition, and price rises fastest with size for houses in condition 5, the best."
+house_prices |>
+  ggplot(aes(x = sqft_living, y = price, color = condition)) +
+  geom_point(alpha = 0.05) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE) +
+  scale_x_log10(labels = scales::label_comma()) +
+  scale_y_log10(labels = scales::label_dollar()) +
+  theme_minimal() +
+  labs(title = "House Price and Size in King County, Washington",
+       subtitle = "Bigger houses sell for more in every condition,\nand price rises fastest with size for houses in the best condition",
+       x = "Living Space (square feet)",
+       y = "Sale Price",
+       color = "Condition\n(1 = poor,\n5 = excellent)",
+       caption = "Source: House Sales in King County, USA, May 2014 to May 2015,\nvia Kaggle and the moderndive package")
+```
+
+###
+
+A regression line is a *summary*: it replaces every individual observation with a single average relationship. Showing the original points alongside the line lets the audience judge for themselves whether the model captures the relationship tightly or loosely.
+
+### Exercise 14
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Model Seattle house prices
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: seattle-house-prices-14
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Model Seattle house prices In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+8b4e2d7 (HEAD -> main, origin/main) Model Seattle house prices
+c19a6f3 Initial commit
+```
+
+###
+
+The chapter also checks this model with a simulation-based test, which shuffles `log10_price` 1,000 times, and there only `log10_size` appears to be a significant regressor, not the `log10_size:condition-5` interaction. Remember that the two approaches won't always agree, depending on the distributions of the variables and whether assumptions hold.
+
+## Effective data storytelling
+
+Great data stories don't mislead the reader, but rather engulf them in understanding the importance that data plays in our lives through storytelling. The `US_births_1994_2003` data frame included in the **fivethirtyeight** package provides information about the number of daily births in the United States between 1994 and 2003.
+
+### Exercise 1
+
+Start a new chunk that prints `US_births_1994_2003`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: effective-data-storytelling-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that prints US_births_1994_2003. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: effective-data-storytelling-1-answer
+#| echo: true
+US_births_1994_2003
+```
+
+###
+
+There is one row for each of the 3,652 days from January 1, 1994, through December 31, 2003. `day_of_week` is an ordered factor, so its levels run in the order of the week, from `Sun` to `Sat`, not alphabetically.
+
+### Exercise 2
+
+In the R Terminal, run `?fivethirtyeight::US_births_1994_2003`. Copy and paste the Description section.
+
+```{r}
+#| label: effective-data-storytelling-2
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?fivethirtyeight::US_births_1994_2003. Copy and paste the Description section.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     The raw data behind the story "Some People Are Too Superstitious
+     To Have A Baby On Friday The 13th"
+     <https://fivethirtyeight.com/features/some-people-are-too-superstitious-to-have-a-baby-on-friday-the-13th/>.
+```
+
+###
+
+The help page gives the source as the "Centers for Disease Control and Prevention's National Center for Health Statistics." The fivethirtyeight.com address now redirects to ABC News, but FiveThirtyEight's [data for the story](https://github.com/fivethirtyeight/data/tree/master/births) is still on GitHub.
+
+### Exercise 3
+
+Replace the code in that chunk so that it creates `US_births_1999`, which keeps only the births in 1999. Print `US_births_1999`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: effective-data-storytelling-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it creates US_births_1999, which keeps only the births in 1999. Print US_births_1999. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: effective-data-storytelling-3-answer
+#| echo: true
+US_births_1999 <- US_births_1994_2003 |>
+  filter(year == 1999)
+
+US_births_1999
+```
+
+###
+
+`US_births_1999` has 365 rows, one for each day of 1999, which began on a Friday. The **fivethirtyeight** package also holds `bechdel`, the data behind Walt Hickey's multi-decade study of how many movies pass the Bechdel test, an informal test of gender representation in a movie that was created by Alison Bechdel.
+
+### Exercise 4
+
+Delete the line that prints `US_births_1999`, so that the chunk only creates it. Start a new chunk with a line plot of `births` against `date` in 1999. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: effective-data-storytelling-4
+#| echo: false
+learnr2::question(
+  "Delete the line that prints US_births_1999, so that the chunk only creates it. Start a new chunk with a line plot of births against date in 1999. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: effective-data-storytelling-4-answer
+#| echo: true
+#| fig-alt: "Line plot of births against date for every day of 1999. The line zigzags between about 7,500 and 13,000 in a regular weekly rhythm, dips at the end of December, and has one spike above 14,000 in September."
+US_births_1999 |>
+  ggplot(aes(x = date, y = births)) +
+  geom_line()
+```
+
+###
+
+Since `date` is a notion of time and thus has sequential ordering to it, a linegraph is a more appropriate visualization to use than a scatterplot, and such plots are called *time series* plots. We see a big dip occurring just before January 1st, 2000, most likely due to the holiday season, and a large spike of over 14,000 births in September.
+
+### Exercise 5
+
+Replace the code in that chunk so that it sorts the rows of `US_births_1999` in descending order of the number of births. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: effective-data-storytelling-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it sorts the rows of US_births_1999 in descending order of the number of births. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: effective-data-storytelling-5-answer
+#| echo: true
+US_births_1999 |>
+  arrange(desc(births))
+```
+
+###
+
+The date with the highest number of births (14,540) is in fact 1999-09-09. If we write down this date in month/day/year format (a standard format in the US), the date with the highest number of births is 9/9/99!
+
+### Exercise 6
+
+Replace the code in that chunk so that it shows the average number of births on each day of the week in 1999, in the order of the week. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: effective-data-storytelling-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows the average number of births on each day of the week in 1999, in the order of the week. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: effective-data-storytelling-6-answer
+#| echo: true
+US_births_1999 |>
+  summarize(mean_births = mean(births), .by = day_of_week) |>
+  arrange(day_of_week)
+```
+
+###
+
+An average Sunday in 1999 saw 7,731 births and an average Tuesday 12,424, which is the weekly zigzag in your line plot. Weekends are not the only days with fewer births: so are holidays, and 1999's fewest, 6,674, came on Christmas Day.
+
+### Exercise 7
+
+Return to the whole decade. Replace the code in that chunk so that it shows every Friday the 13th in `US_births_1994_2003`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: effective-data-storytelling-7
+#| echo: false
+learnr2::question(
+  "Return to the whole decade. Replace the code in that chunk so that it shows every Friday the 13th in US_births_1994_2003. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: effective-data-storytelling-7-answer
+#| echo: true
+US_births_1994_2003 |>
+  filter(date_of_month == 13, day_of_week == "Fri")
+```
+
+###
+
+The decade had 16 Fridays the 13th, with between 10,623 births, on December 13, 1996, and 12,786, on September 13, 2002. On their own these numbers say nothing, because births vary so much by day of the week and by season: they need a fair comparison.
+
+### Exercise 8
+
+Replace the code in that chunk so that it shows, for each day of the week, the average number of births on the 13th of the month and the average number of births on the 6th and the 20th of the month, in the order of the week. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: effective-data-storytelling-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows, for each day of the week, the average number of births on the 13th of the month and the average number of births on the 6th and the 20th of the month, in the order of the week. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: effective-data-storytelling-8-answer
+#| echo: true
+US_births_1994_2003 |>
+  filter(date_of_month %in% c(6, 13, 20)) |>
+  summarize(births_13th = mean(births[date_of_month == 13]),
+            births_6th_20th = mean(births[date_of_month != 13]),
+            .by = day_of_week) |>
+  arrange(day_of_week)
+```
+
+###
+
+The 6th and the 20th of a month fall on the same day of the week as its 13th, one week before and one week after, so this comparison holds the day of the week, the month, and the year fixed. Fridays the 13th averaged 11,405 births, against 12,238 on the Fridays one week either side.
+
+### Exercise 9
+
+Replace the code in that chunk so that it keeps only the Fridays that fall on the 6th, 13th, or 20th, labels each one as either `"13th"` or `"6th or 20th"`, and calculates the difference in mean births between the two groups, 13th minus 6th or 20th. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: effective-data-storytelling-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it keeps only the Fridays that fall on the 6th, 13th, or 20th, labels each one as either \"13th\" or \"6th or 20th\", and calculates the difference in mean births between the two groups, 13th minus 6th or 20th. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: effective-data-storytelling-9-answer
+#| echo: true
+US_births_1994_2003 |>
+  filter(day_of_week == "Fri", date_of_month %in% c(6, 13, 20)) |>
+  mutate(day = if_else(date_of_month == 13, "13th", "6th or 20th")) |>
+  specify(births ~ day) |>
+  calculate(stat = "diff in means", order = c("13th", "6th or 20th"))
+```
+
+###
+
+On average, 833 fewer babies were born on a Friday the 13th than on the Fridays a week before and after, about 6.8% fewer. With only 16 Fridays the 13th, a difference this size could, in principle, be the luck of which days happened to be busy.
+
+### Exercise 10
+
+Test whether the 13th makes no difference. Replace the code in that chunk so that it shuffles the `"13th"` and `"6th or 20th"` labels 1,000 times to build a null distribution of the difference in means, and calculates the two-sided p-value of the observed difference, -833. Start the chunk with `set.seed(76)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: effective-data-storytelling-10
+#| echo: false
+learnr2::question(
+  "Test whether the 13th makes no difference. Replace the code in that chunk so that it shuffles the \"13th\" and \"6th or 20th\" labels 1,000 times to build a null distribution of the difference in means, and calculates the two-sided p-value of the observed difference, -833. Start the chunk with set.seed(76). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: effective-data-storytelling-10-answer
+#| echo: true
+set.seed(76)
+US_births_1994_2003 |>
+  filter(day_of_week == "Fri", date_of_month %in% c(6, 13, 20)) |>
+  mutate(day = if_else(date_of_month == 13, "13th", "6th or 20th")) |>
+  specify(births ~ day) |>
+  hypothesize(null = "independence") |>
+  generate(reps = 1000, type = "permute") |>
+  calculate(stat = "diff in means", order = c("13th", "6th or 20th")) |>
+  get_p_value(obs_stat = -833, direction = "two-sided")
+```
+
+###
+
+None of the 1,000 shuffled differences, which ran from -680 to 635, was as far from zero as -833, so the p-value is less than 1 in 1,000, not exactly zero, which is why **infer** warns about reporting a p-value of 0. We reject the null hypothesis: the shortfall on Friday the 13th is not the luck of the draw.
+
+### Exercise 11
+
+Replace the code in that chunk with a bar chart that shows, for each day of the week, the percentage difference between the average births on the 13th and the average births on the 6th and 20th. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: effective-data-storytelling-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a bar chart that shows, for each day of the week, the percentage difference between the average births on the 13th and the average births on the 6th and 20th. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: effective-data-storytelling-11-answer
+#| echo: true
+#| fig-alt: "Bar chart of pct_diff by day_of_week, from Sun to Sat. Every bar points down, below zero, and the Fri bar is the longest, at about -0.07."
+US_births_1994_2003 |>
+  filter(date_of_month %in% c(6, 13, 20)) |>
+  summarize(births_13th = mean(births[date_of_month == 13]),
+            births_6th_20th = mean(births[date_of_month != 13]),
+            .by = day_of_week) |>
+  mutate(pct_diff = births_13th / births_6th_20th - 1) |>
+  ggplot(aes(x = day_of_week, y = pct_diff)) +
+  geom_col()
+```
+
+###
+
+Every bar is below zero, so the 13th sees fewer births than the 6th and 20th on every day of the week. But the Friday bar, at -6.8%, is twice as long as the next longest, Wednesday's, at -3.3%.
+
+### Exercise 12
+
+Improve the plot. Show the y-axis as percentages. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data and its years. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: effective-data-storytelling-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Show the y-axis as percentages. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the source of the data and its years. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: effective-data-storytelling-12-answer
+#| echo: true
+#| fig-alt: "Bar chart of the percentage difference in average US births on the 13th of the month compared with the 6th and 20th, by day of the week. Fewer babies are born on the 13th on every day of the week, and the shortfall is largest on Friday the 13th, 6.8%."
+US_births_1994_2003 |>
+  filter(date_of_month %in% c(6, 13, 20)) |>
+  summarize(births_13th = mean(births[date_of_month == 13]),
+            births_6th_20th = mean(births[date_of_month != 13]),
+            .by = day_of_week) |>
+  mutate(pct_diff = births_13th / births_6th_20th - 1) |>
+  ggplot(aes(x = day_of_week, y = pct_diff)) +
+  geom_col() +
+  scale_y_continuous(labels = scales::label_percent()) +
+  theme_minimal() +
+  labs(title = "US Births on the 13th Compared with the 6th and 20th",
+       subtitle = "Fewer babies are born on the 13th on every day of the week,\nand the shortfall is largest on Friday the 13th, 6.8%",
+       x = "Day of the Week",
+       y = "Difference in Average Births",
+       caption = "Source: CDC National Center for Health Statistics, 1994 to 2003,\nvia the fivethirtyeight package")
+```
+
+###
+
+The data record only how many babies were born each day, not why, so they cannot say whether superstition, a rescheduled induction, or something else moved births off Friday the 13th. Observational data describe associations, not causation, and an honest data story says so.
+
+## Summary
+
+This tutorial covered [Chapter 11: Tell Your Story with Data](https://moderndive.com/v2/11-tell-your-story-with-data.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You have learned how to take a dataset through the full data science pipeline, from exploration through a log10 transformation and an interaction model to a prediction in dollars, and how to find, test, and tell the story hidden in ten years of US births.
+
+The hope is that you've come to appreciate the power of data in all respects, such as data wrangling, tidying datasets, data visualization, statistical/data modeling, and statistical inference. In our opinion, while each of these is important, data visualization may be the most important tool for a citizen or professional data scientist to have in their toolbox. If you can create truly beautiful graphics that display information in ways that the reader can clearly understand, you have great power to tell your tale with data.
+
+For more on logarithms, read the book's [appendix on log10 transformations](https://moderndive.com/v2/91-appendixA.html#sec-appendix-log10-transformations). For more stories to tell, browse the [data behind FiveThirtyEight's articles](https://github.com/fivethirtyeight/data), most of which are in the **fivethirtyeight** package.
+
+Many sentences in this tutorial, and its figure, come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two finished plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two finished plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/tell-your-story/blob/main/analysis.qmd
+```
+
+###
+
+The two case studies follow the same data/science pipeline: import, then wrangle, visualize, and model, then communicate. For too long, statistics education has only focused on parts of this pipeline, instead of going through it in its *entirety*.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd. Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/tell-your-story/
+```
+
+###
+
+Your published page tells two stories with data, one about houses and one about birthdays, each ending on a plot whose subtitle states what the reader should remember. Thanks for coming along this journey as we dove into modern data analysis using R and the **tidyverse**!
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "tell-your-story")
+```
