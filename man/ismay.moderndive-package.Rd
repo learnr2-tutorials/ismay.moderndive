@@ -19,6 +19,7 @@ AI, and submit evidence of each step.
 
 \itemize{
 \item \strong{Getting Started with Data in R} (getting-started): Chapter 1 --- data frames, observations and variables, data types, quantitative and categorical variables, missing values, identification and measurement variables, help files
+\item \strong{Simple Linear Regression} (simple-linear-regression): Chapter 5 --- correlation, fitting a regression line, slope and intercept, fitted values and residuals, least squares, confounding, a categorical explanatory variable and offsets from a baseline
 }
 }
 

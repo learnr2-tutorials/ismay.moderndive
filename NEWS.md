@@ -1,5 +1,8 @@
 # ismay.moderndive (development version)
 
+* Added the tutorial for Chapter 5, *Simple Linear Regression* (`simple-
+  linear-regression`).
+
 * Added the tutorial for Chapter 1, *Getting Started with Data in R*
   (`getting-started`), the package's reference tutorial.
 

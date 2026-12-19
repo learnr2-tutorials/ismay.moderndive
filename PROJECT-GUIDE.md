@@ -60,6 +60,12 @@ Each chapter's tutorial:
   help-page exercise per tutorial, and only where the page teaches something the book
   does not; write it with the package name (`?nycflights23::airports`), so it works
   without the package loaded. The book's other datasets go into knowledge drops.
+- **A data frame the book builds** (such as `UN_data_ch5`) is built in a data chunk of
+  its own, refined while it is the last chunk, then left alone: "Delete the line that
+  prints it, so that the chunk only creates it. Start a new chunk that …". The setup
+  chunk builds the same object under the same name.
+- **Models are one pipe**, such as `lm(...) |> get_regression_points()`, not saved to
+  an intermediate name. Use `drop_na()` where the book uses `na.omit()`.
 - **Plots before Chapter 2.** The guide ends every topic with a plot, so Chapter 1's
   tutorial has plots, though the book teaches **ggplot2** in Chapter 2. The AI writes
   the code, so students need not know **ggplot2** yet.
@@ -91,3 +97,7 @@ gap that is not yet fixed *not yet done*.
 - **`glimpse(flights)` shows 19 columns** in `getting-started`, against the style
   rules' limit of about 15. The book's Chapter 1 is built around that exact output,
   and it is 21 lines.
+- **A book figure's file may shorten the book's label** (guide §7, *The book's
+  figures*), when the full label would take a package path over 100 bytes:
+  `fig-causal-graph.png` for `fig-moderndive-figure-causal-graph`. It keeps the `fig-`
+  prefix that `inst/COPYRIGHTS` covers.

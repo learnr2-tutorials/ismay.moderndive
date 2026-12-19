@@ -1,0 +1,1048 @@
+---
+title: "Simple Linear Regression"
+subtitle: "Regression with one explanatory variable: the countries farthest from the line relating fertility to life expectancy, and the one whose life expectancy falls 21 years below its continent's mean."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 5
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(moderndive)
+knitr::opts_chunk$set(out.width = "90%")
+
+UN_data_ch5 <- un_member_states_2024 |>
+  select(iso,
+         life_exp = life_expectancy_2022,
+         fert_rate = fertility_rate_2022,
+         obes_rate = obesity_rate_2016) |>
+  drop_na()
+
+gapminder2022 <- un_member_states_2024 |>
+  select(country, life_exp = life_expectancy_2022, continent, gdp_per_capita) |>
+  drop_na()
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 5: Simple Linear Regression](https://moderndive.com/v2/05-regression.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You will learn how to explore the relationship between two numerical variables, fit a regression line and interpret its intercept and slope, compute fitted values and residuals, and use a categorical explanatory variable to compare the means of groups.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `simple-linear-regression`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Simple Linear Regression"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named simple-linear-regression. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Simple Linear Regression\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+In this tutorial, we work with *regression*, a method that helps us study the relationship between an *outcome variable* or *response* and one or more *explanatory variables* or *regressors*. The most basic and commonly-used type of regression is *linear regression*.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads the **[tidyverse](https://www.tidyverse.org/)** and **[moderndive](https://moderndive.github.io/moderndive/)**, with `#| message: false` so the startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads the tidyverse and moderndive, with #| message: false so the startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(moderndive)
+```
+
+###
+
+**moderndive** is the book's own package of datasets and functions for tidyverse-friendly introductory linear regression, as well as a data frame summary function. Its `un_member_states_2024` data frame is the data for this whole tutorial.
+
+## One numerical explanatory variable
+
+This topic explains differences in fertility rates as a function of one numerical variable: life expectancy. That is *simple linear regression*, with a numerical outcome variable $y$, a country's fertility rate, and a single numerical explanatory variable $x$, its life expectancy.
+
+### Exercise 1
+
+Add a chunk that prints `un_member_states_2024`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-explanatory-variable-1
+#| echo: false
+learnr2::question(
+  "Add a chunk that prints un_member_states_2024. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-explanatory-variable-1-answer
+#| echo: true
+un_member_states_2024
+```
+
+###
+
+`un_member_states_2024` holds 39 variables on each of the 193 UN member states as of 2024, so the *observational unit* is an individual country. With its country codes (ISO), fertility rates, and life expectancy for 2022, researchers can uncover patterns and make predictions about fertility rates based on life expectancy.
+
+### Exercise 2
+
+In the R Terminal, run `?moderndive::un_member_states_2024`. Copy and paste the entries for `life_expectancy_2022` and `fertility_rate_2022`.
+
+```{r}
+#| label: one-numerical-explanatory-variable-2
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?moderndive::un_member_states_2024. Copy and paste the entries for life_expectancy_2022 and fertility_rate_2022.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+     life_expectancy_2022 ‘numeric’. Life expectancy at birth in 2022.
+          See:
+          <https://en.wikipedia.org/wiki/List_of_countries_by_life_expectancy>
+
+     fertility_rate_2022 ‘numeric’. Fertility rate in 2022 (average
+          number of children per woman). See:
+          <https://en.wikipedia.org/wiki/List_of_countries_by_total_fertility_rate>
+```
+
+###
+
+The help page points to Wikipedia's lists of countries for both variables, so a plot of them names Wikipedia as its source. A fertility rate is the expected number of children born per woman in child-bearing years.
+
+### Exercise 3
+
+Replace the code in that chunk so that it shows `country`, `life_expectancy_2022`, `fertility_rate_2022`, and `obesity_rate_2016` for every country that is missing at least one of the last three. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-explanatory-variable-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows country, life_expectancy_2022, fertility_rate_2022, and obesity_rate_2016 for every country that is missing at least one of the last three. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-explanatory-variable-3-answer
+#| echo: true
+un_member_states_2024 |>
+  select(country, life_expectancy_2022, fertility_rate_2022, obesity_rate_2016) |>
+  filter(if_any(-country, is.na))
+```
+
+###
+
+Twelve countries are missing at least one value, among them China, with no life expectancy, and South Korea, with no obesity rate. South Korea's fertility rate of 0.9 is the lowest of any country in the data.
+
+### Exercise 4
+
+Replace the code in that chunk so that it creates a data frame, `UN_data_ch5`, from `un_member_states_2024`. Keep `iso` and three variables, renamed: `life_expectancy_2022` as `life_exp`, `fertility_rate_2022` as `fert_rate`, and `obesity_rate_2016` as `obes_rate`. Drop every row with a missing value. Then print `UN_data_ch5`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-explanatory-variable-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it creates a data frame, UN_data_ch5, from un_member_states_2024. Keep iso and three variables, renamed: life_expectancy_2022 as life_exp, fertility_rate_2022 as fert_rate, and obesity_rate_2016 as obes_rate. Drop every row with a missing value. Then print UN_data_ch5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-explanatory-variable-4-answer
+#| echo: true
+UN_data_ch5 <- un_member_states_2024 |>
+  select(iso,
+         life_exp = life_expectancy_2022,
+         fert_rate = fertility_rate_2022,
+         obes_rate = obesity_rate_2016) |>
+  drop_na()
+UN_data_ch5
+```
+
+###
+
+`UN_data_ch5` has 181 rows, one for each of the 193 countries except the 12 with a missing value. Dropping every row with a missing value also dropped South Korea, for lacking an obesity rate that no model in this topic uses, so the lowest fertility rate left is 1.1.
+
+### Exercise 5
+
+Delete the line that prints `UN_data_ch5`, so that the chunk only creates it. Start a new chunk that shows the minimum, quartiles, mean, median, maximum, and standard deviation of `fert_rate` and `life_exp`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-explanatory-variable-5
+#| echo: false
+learnr2::question(
+  "Delete the line that prints UN_data_ch5, so that the chunk only creates it. Start a new chunk that shows the minimum, quartiles, mean, median, maximum, and standard deviation of fert_rate and life_exp. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-explanatory-variable-5-answer
+#| echo: true
+UN_data_ch5 |>
+  tidy_summary(columns = c(fert_rate, life_exp))
+```
+
+###
+
+The median fertility rate was 2, whereas the median life expectancy was 75.1 years. The middle 50% of fertility rates was between 1.6 and 3.2 (the first and third quartiles), and the middle 50% of life expectancies was from 69.4 to 78.3.
+
+### Exercise 6
+
+Replace the code in that chunk so that it calculates the correlation coefficient between `fert_rate` and `life_exp`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-explanatory-variable-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the correlation coefficient between fert_rate and life_exp. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-explanatory-variable-6-answer
+#| echo: true
+UN_data_ch5 |>
+  get_correlation(formula = fert_rate ~ life_exp)
+```
+
+###
+
+A *correlation coefficient* measures the *strength of the linear relationship between two numerical variables*, from -1, a perfect negative relationship, through 0, no relationship, to +1, a perfect positive relationship. Here it is -0.812: countries with higher life expectancies tend to have lower fertility rates.
+
+### Exercise 7
+
+Replace the code in that chunk with a scatterplot of `fert_rate` against `life_exp`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-numerical-explanatory-variable-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a scatterplot of fert_rate against life_exp. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-explanatory-variable-7-answer
+#| echo: true
+#| fig-alt: "Scatterplot of fert_rate against life_exp for 181 countries. The cloud of points slopes downward: fertility rates reach 6.6 at life expectancies near 60 years and fall to between 1 and 2 at life expectancies above 80."
+UN_data_ch5 |>
+  ggplot(aes(x = life_exp, y = fert_rate)) +
+  geom_point()
+```
+
+###
+
+Most life expectancy entries appear to fall between 70 and 80 years, while most fertility rate entries fall between 1.5 and 3.5 births. The cloud slopes downward, as the correlation coefficient of -0.812 said it would.
+
+### Exercise 8
+
+Replace the code in that chunk so that it fits a linear regression of `fert_rate` on `life_exp` and shows the regression's two coefficients. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-explanatory-variable-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits a linear regression of fert_rate on life_exp and shows the regression's two coefficients. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-explanatory-variable-8-answer
+#| echo: true
+lm(fert_rate ~ life_exp, data = UN_data_ch5) |>
+  coef()
+```
+
+###
+
+$$
+\widehat{\text{Fertility Rate}} = 12.599 - 0.137 \cdot \text{Life Expectancy}
+$$
+
+For every increase of 1 unit in `life_exp`, there is an *associated* decrease of, *on average*, 0.137 units of `fert_rate`. The intercept, 12.599, has no *practical* interpretation here, since observing a `life_exp` of 0 is impossible.
+
+### Exercise 9
+
+Replace the code in that chunk so that it shows, for every country, identified by `iso`, its observed fertility rate, its fitted value on the regression line, and its residual. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-explanatory-variable-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows, for every country, identified by iso, its observed fertility rate, its fitted value on the regression line, and its residual. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-explanatory-variable-9-answer
+#| echo: true
+lm(fert_rate ~ life_exp, data = UN_data_ch5) |>
+  get_regression_points(ID = "iso")
+```
+
+###
+
+Afghanistan (AFG), in the first row, has an *observed value* of 4.3 and a *fitted value* of 5.23 on the line, so its *residual*, the observed value minus the fitted value, is -0.934. The residual can be thought of as a model's error or "lack of fit" for a particular observation.
+
+### Exercise 10
+
+Replace the code in that chunk so that it shows the five countries with the largest residuals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-explanatory-variable-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows the five countries with the largest residuals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-explanatory-variable-10-answer
+#| echo: true
+lm(fert_rate ~ life_exp, data = UN_data_ch5) |>
+  get_regression_points(ID = "iso") |>
+  slice_max(residual, n = 5)
+```
+
+###
+
+Niger (NER) has the highest fertility rate in the data, 6.6, which is 2.25 more than the line predicts from its life expectancy. Israel (ISR) is the surprise: its life expectancy of 83.4 years predicts 1.16 children per woman, but its fertility rate is 2.9.
+
+### Exercise 11
+
+Replace the code in that chunk so that it calculates the sum of the squared residuals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-numerical-explanatory-variable-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the sum of the squared residuals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-explanatory-variable-11-answer
+#| echo: true
+lm(fert_rate ~ life_exp, data = UN_data_ch5) |>
+  get_regression_points() |>
+  summarize(sum_of_squared_residuals = sum(residual^2))
+```
+
+###
+
+Of all possible lines we can draw through the cloud of 181 points, the regression line minimizes this sum, 81.3, which is why it is also called the *best-fitting line* and the *least-squares line*. We square the residuals so that both positive and negative deviations of the same amount are treated equally.
+
+### Exercise 12
+
+Replace the code in that chunk with the scatterplot of `fert_rate` against `life_exp`, with the regression line drawn through the points. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-numerical-explanatory-variable-12
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with the scatterplot of fert_rate against life_exp, with the regression line drawn through the points. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-explanatory-variable-12-answer
+#| echo: true
+#| fig-alt: "Scatterplot of fert_rate against life_exp for 181 countries, with a straight regression line sloping down through the cloud of points."
+UN_data_ch5 |>
+  ggplot(aes(x = life_exp, y = fert_rate)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE)
+```
+
+###
+
+The regression line is a visual summary of the relationship between two numerical variables. The correlation coefficient and the slope of a regression line always have the same sign (positive or negative), but they typically do not have the same value: here -0.812 and -0.137.
+
+### Exercise 13
+
+Improve the plot. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source and says how many countries are left out. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-numerical-explanatory-variable-13
+#| echo: false
+learnr2::question(
+  "Improve the plot. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source and says how many countries are left out. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-numerical-explanatory-variable-13-answer
+#| echo: true
+#| fig-alt: "Scatterplot of fertility rate, in children per woman, against life expectancy, in years, for 181 countries in 2022, with a regression line sloping down. On average, each extra year of life expectancy goes with 0.14 fewer children per woman."
+UN_data_ch5 |>
+  ggplot(aes(x = life_exp, y = fert_rate)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  theme_minimal() +
+  labs(title = "Fertility Rate and Life Expectancy, 2022",
+       subtitle = "On average, each extra year of life expectancy goes with 0.14 fewer children per woman",
+       x = "Life Expectancy (years)",
+       y = "Fertility Rate (children per woman)",
+       caption = "Source: Wikipedia, via the moderndive package.\n12 of 193 UN member states with missing data are left out.")
+```
+
+###
+
+We state only that there is an *associated* decrease, and not necessarily a *causal* one. Perhaps it may not be that higher life expectancies directly cause lower fertility rates: instead, wealthier countries could tend to have stronger educational backgrounds, improved health, a higher standard of living, and lower fertility rates, while at the same time these wealthy countries also tend to have higher life expectancies.
+
+### Exercise 14
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Model fertility rate by life expectancy
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: one-numerical-explanatory-variable-14
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Model fertility rate by life expectancy In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+3c7e9b1 (HEAD -> main, origin/main) Model fertility rate by life expectancy
+a41c9f7 Initial commit
+```
+
+###
+
+![](images/fig-causal-graph.png){width=60% fig-alt="Causal graph with three ovals: Z = Alcohol at the top, with arrows to X = Sleeping with shoes on and to Y = Waking up with a headache, and an arrow from X to Y."}
+
+Z is a *confounding* variable that affects both X and Y, thereby "confounding" their relationship. For fertility and life expectancy, a confounding variable could be a country's level of economic development, measured by its Human Development Index, `hdi_2022`, whose correlation is 0.889 with life expectancy and -0.849 with fertility rate.
+
+## One categorical explanatory variable
+
+It is an unfortunate truth that life expectancy is not the same across all countries in the world. This topic explores differences in life expectancy between and within continents, with a numerical outcome variable $y$, a country's life expectancy, and a single categorical explanatory variable $x$, the continent that the country is a part of.
+
+### Exercise 1
+
+Start a new chunk that creates a data frame, `gapminder2022`, from `un_member_states_2024`. Keep `country`, `life_expectancy_2022` renamed as `life_exp`, `continent`, and `gdp_per_capita`. Drop every row with a missing value. Then print `gapminder2022`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-categorical-explanatory-variable-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that creates a data frame, gapminder2022, from un_member_states_2024. Keep country, life_expectancy_2022 renamed as life_exp, continent, and gdp_per_capita. Drop every row with a missing value. Then print gapminder2022. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-categorical-explanatory-variable-1-answer
+#| echo: true
+gapminder2022 <- un_member_states_2024 |>
+  select(country, life_exp = life_expectancy_2022, continent, gdp_per_capita) |>
+  drop_na()
+gapminder2022
+```
+
+###
+
+`gapminder2022` keeps 188 of the 193 countries. China, Myanmar, and the two Congos have no life expectancy, and North Korea has no GDP per capita, a variable no model in this topic uses.
+
+### Exercise 2
+
+Delete the line that prints `gapminder2022`, so that the chunk only creates it. Start a new chunk that counts the countries in each `continent`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-categorical-explanatory-variable-2
+#| echo: false
+learnr2::question(
+  "Delete the line that prints gapminder2022, so that the chunk only creates it. Start a new chunk that counts the countries in each continent. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-categorical-explanatory-variable-2-answer
+#| echo: true
+gapminder2022 |>
+  count(continent)
+```
+
+###
+
+The variable `continent` is of type `<fct>`, which stands for *factor*, which is R's way of encoding categorical variables. Its six *levels* correspond to the possible categories, from Africa, with 52 countries, to South America, with 12.
+
+### Exercise 3
+
+Replace the code in that chunk so that it shows summary statistics for `life_exp` and `continent`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-categorical-explanatory-variable-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows summary statistics for life_exp and continent. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-categorical-explanatory-variable-3-answer
+#| echo: true
+gapminder2022 |>
+  tidy_summary(columns = c(life_exp, continent))
+```
+
+###
+
+The global median life expectancy in 2022 was 75.2, and the mean life expectancy of 73.8 is lower. For `continent`, the summary gives only the number of countries in each group, since calculating the five-number summary, the mean, and standard deviation for categorical variables doesn't make sense.
+
+### Exercise 4
+
+Replace the code in that chunk with a histogram of `life_exp`, with bins 5 years wide. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-categorical-explanatory-variable-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a histogram of life_exp, with bins 5 years wide. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-categorical-explanatory-variable-4-answer
+#| echo: true
+#| fig-alt: "Histogram of life_exp for 188 countries, in 5-year bins. Most countries fall between about 65 and 85 years, and a long tail stretches left, down to about 55 years."
+gapminder2022 |>
+  ggplot(aes(x = life_exp)) +
+  geom_histogram(binwidth = 5)
+```
+
+###
+
+This data is *left-skewed*, also known as *negatively* skewed: there are a few countries with low life expectancy that are bringing down the mean life expectancy. However, the median is less sensitive to the effects of such outliers, hence the median is greater than the mean in this case.
+
+### Exercise 5
+
+Replace the code in that chunk with the same histogram, split into one panel for each continent. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-categorical-explanatory-variable-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with the same histogram, split into one panel for each continent. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-categorical-explanatory-variable-5-answer
+#| echo: true
+#| fig-alt: "Histograms of life_exp in 5-year bins, one panel for each of the six continents. Africa's countries spread from about 55 to 80 years, while Europe's sit tightly between about 70 and 90."
+gapminder2022 |>
+  ggplot(aes(x = life_exp)) +
+  geom_histogram(binwidth = 5) +
+  facet_wrap(~ continent)
+```
+
+###
+
+Observe that unfortunately the distribution of African life expectancies is much lower than the other continents. In Europe, life expectancies tend to be higher and furthermore do not vary as much.
+
+### Exercise 6
+
+Replace the code in that chunk so that it calculates the median and the mean of `life_exp` for each continent, in alphabetical order. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-categorical-explanatory-variable-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it calculates the median and the mean of life_exp for each continent, in alphabetical order. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-categorical-explanatory-variable-6-answer
+#| echo: true
+gapminder2022 |>
+  summarize(median = median(life_exp), mean = mean(life_exp), .by = continent) |>
+  arrange(continent)
+```
+
+###
+
+Using Africa's mean life expectancy of 66.3 as a *baseline for comparison*, Europe's mean of 79.9 is 13.6 years higher. Africa's median is lowest, Europe's the highest, and the other four have similar medians between Africa and Europe, from 74.6 to 76.1.
+
+### Exercise 7
+
+Replace the code in that chunk so that it fits a linear regression of `life_exp` on `continent` and shows the regression's coefficients. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-categorical-explanatory-variable-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits a linear regression of life_exp on continent and shows the regression's coefficients. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-categorical-explanatory-variable-7-answer
+#| echo: true
+lm(life_exp ~ continent, data = gapminder2022) |>
+  coef()
+```
+
+###
+
+The intercept, 66.31, is Africa's mean life expectancy, and each of the other five coefficients is an *offset* from that baseline: Europe's mean is 66.31 + 13.60 = 79.91 years. Africa is the baseline for no other reason than it comes first alphabetically, and the **[forcats](https://forcats.tidyverse.org/)** package can make another continent the baseline by changing the order of the factor's levels.
+
+### Exercise 8
+
+Replace the code in that chunk so that it shows, for every country, identified by `country`, its observed life expectancy, its fitted value, and its residual. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-categorical-explanatory-variable-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows, for every country, identified by country, its observed life expectancy, its fitted value, and its residual. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-categorical-explanatory-variable-8-answer
+#| echo: true
+lm(life_exp ~ continent, data = gapminder2022) |>
+  get_regression_points(ID = "country")
+```
+
+###
+
+These residuals can be interpreted as the deviation of a country's life expectancy from its continent's average life expectancy. Afghanistan's residual of -21.3 refers to its life expectancy being 21.3 years lower than the mean life expectancy of all Asian countries, which is partly explained by the years of war that country has suffered.
+
+### Exercise 9
+
+Replace the code in that chunk so that it shows each continent with its fitted value, once. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-categorical-explanatory-variable-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows each continent with its fitted value, once. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-categorical-explanatory-variable-9-answer
+#| echo: true
+lm(life_exp ~ continent, data = gapminder2022) |>
+  get_regression_points(ID = "country") |>
+  distinct(continent, life_exp_hat)
+```
+
+###
+
+There are only 6 possible values for `life_exp_hat`, the six continents' mean life expectancies. A regression with a categorical explanatory variable that has $k$ possible categories returns an intercept and $k - 1$ offsets, so the fitted value for each country is its continent's mean.
+
+### Exercise 10
+
+Replace the code in that chunk so that it shows the five countries with the smallest (most negative) residuals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-categorical-explanatory-variable-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows the five countries with the smallest (most negative) residuals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-categorical-explanatory-variable-10-answer
+#| echo: true
+lm(life_exp ~ continent, data = gapminder2022) |>
+  get_regression_points(ID = "country") |>
+  slice_min(residual, n = 5)
+```
+
+###
+
+Afghanistan's residual of -21.3 is twice the size of any other: the next, the Central African Republic's, is -10.8. Haiti, at 66.0 years, is 10.3 years below North America's mean, the only one of the five outside Africa and Asia.
+
+### Exercise 11
+
+Replace the code in that chunk so that it shows the five countries with the largest (most positive) residuals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-categorical-explanatory-variable-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shows the five countries with the largest (most positive) residuals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-categorical-explanatory-variable-11-answer
+#| echo: true
+lm(life_exp ~ continent, data = gapminder2022) |>
+  get_regression_points(ID = "country") |>
+  slice_max(residual, n = 5)
+```
+
+###
+
+Three of the five, Algeria, Libya, and Tunisia, are in North Africa, with life expectancies of 77 to 78 years, more than 10 years above Africa's mean of 66.31. A continent's mean hides large differences within it, here between North Africa and the countries south of the Sahara.
+
+### Exercise 12
+
+Replace the code in that chunk with a boxplot of `life_exp` for each continent. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-categorical-explanatory-variable-12
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a boxplot of life_exp for each continent. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-categorical-explanatory-variable-12-answer
+#| echo: true
+#| fig-alt: "Side-by-side boxplots of life_exp by continent. Africa's box sits lowest, Europe's highest, and a single point marks an outlier far below Asia's box."
+gapminder2022 |>
+  ggplot(aes(x = continent, y = life_exp)) +
+  geom_boxplot()
+```
+
+###
+
+The solid lines in the middle of the boxes correspond to the medians (the middle value) rather than the means (the average). Afghanistan is the lone point far below Asia's box, and Haiti and Canada are the two points beyond North America's whiskers.
+
+### Exercise 13
+
+Improve the plot. Order the continents from lowest to highest median life expectancy. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source and says how many countries are left out. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-categorical-explanatory-variable-13
+#| echo: false
+learnr2::question(
+  "Improve the plot. Order the continents from lowest to highest median life expectancy. Add a title, axis labels, a subtitle that states the main finding, and a caption that names the source and says how many countries are left out. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-categorical-explanatory-variable-13-answer
+#| echo: true
+#| fig-alt: "Side-by-side boxplots of life expectancy, in years, by continent for 188 countries in 2022, ordered from Africa, lowest, to Europe, highest. Africa's countries have the lowest life expectancies, but Afghanistan's, an outlier below Asia's box, is the lowest of all."
+gapminder2022 |>
+  ggplot(aes(x = fct_reorder(continent, life_exp, median), y = life_exp)) +
+  geom_boxplot() +
+  theme_minimal() +
+  labs(title = "Life Expectancy by Continent, 2022",
+       subtitle = "Africa's countries have the lowest life expectancies, but Afghanistan's is the lowest of all",
+       x = "Continent",
+       y = "Life Expectancy (years)",
+       caption = "Source: Wikipedia, via the moderndive package.\n5 of 193 UN member states with missing data are left out.")
+```
+
+###
+
+Some people prefer comparing the distributions of a numerical variable between different levels of a categorical variable using a boxplot instead of a faceted histogram, because we can make quick comparisons between the categorical variable's levels with imaginary horizontal lines. Ordering the continents by median makes those comparisons quicker still.
+
+## Summary
+
+This tutorial covered [Chapter 5: Simple Linear Regression](https://moderndive.com/v2/05-regression.html) from [*Statistical Inference via Data Science: A ModernDive into R and the Tidyverse*](https://moderndive.com/v2/) by Chester Ismay, Albert Y. Kim, and Arturo Valdivia. You have learned how to explore the relationship between two numerical variables, fit a regression line and interpret its intercept and slope, compute fitted values and residuals, and use a categorical explanatory variable to compare the means of groups.
+
+To develop your sense of correlation coefficients, play the 80s-style video game called "[Guess the Correlation](http://guessthecorrelation.com/)." To choose a baseline other than Africa, read the [Factors](https://r4ds.hadley.nz/factors.html) chapter of *R for Data Science*.
+
+Many sentences in this tutorial, and its figure, come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two finished plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two finished plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/simple-linear-regression/blob/main/analysis.qmd
+```
+
+###
+
+`get_regression_points()` is a *wrapper function*: it takes other pre-existing functions and "wraps" them into a single function that hides its inner workings. Inside, it uses the **[broom](https://broom.tidymodels.org/)** package to compute the fitted values and residuals, and the **[janitor](https://github.com/sfirke/janitor)** package to clean up the variable names.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd. Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/simple-linear-regression/
+```
+
+###
+
+Regression results are typically used for two purposes: *explanation*, describing how changes in the regressors are associated with changes in the response, and *prediction*, determining as accurately as possible the response from the observed values of the regressors. This tutorial used linear regression for explanation, and linear regression is the foundation for almost any other type of regression or related method.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "simple-linear-regression")
+```

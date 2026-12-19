@@ -48,3 +48,4 @@ learnr2::run_tutorial(name = "getting-started",
 The tutorials are being written, one per chapter, in the book's order. Each is listed here when it is added.
 
 - *Getting Started with Data in R* ("getting-started"). Chapter 1: data frames, observations, and variables in the **nycflights23** data, where the missing values in `flights` turn out to be canceled flights, bunched on a few summer days, and the `airports` table turns out to have a name shared by three airports and two airports in Europe. <!-- 1 -->
+- *Simple Linear Regression* ("simple-linear-regression"). Chapter 5: fitting and interpreting a regression of fertility rate on life expectancy, and of life expectancy on continent, with fitted values and residuals. The first topic finds Niger and Israel far above the line, and the second finds Afghanistan 21.3 years below Asia's mean life expectancy, while North Africa sits far above Africa's. <!-- 5 -->
