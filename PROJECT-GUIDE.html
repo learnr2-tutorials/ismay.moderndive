@@ -103,6 +103,8 @@
 <li>
 <strong>A data frame the book builds</strong> (such as <code>UN_data_ch5</code>) is built in a data chunk of its own, refined while it is the last chunk, then left alone: “Delete the line that prints it, so that the chunk only creates it. Start a new chunk that …”. The setup chunk builds the same object under the same name.</li>
 <li>
+<strong>Coefficients are rounded</strong>, as the style rules’ table asks for their standard errors: usually <code>lm(...) |&gt; coef() |&gt; round(3)</code>, with the rounding stated in the prompt. (<code>simple-linear-regression</code> still shows unrounded coefficients: <em>not yet done</em>.)</li>
+<li>
 <strong>Models are one pipe</strong>, such as <code>lm(...) |&gt; get_regression_points()</code>, not saved to an intermediate name. Use <code>drop_na()</code> where the book uses <code><a href="https://rdrr.io/r/stats/na.fail.html" class="external-link">na.omit()</a></code>.</li>
 <li>
 <strong>Plots before Chapter 2.</strong> The guide ends every topic with a plot, so Chapter 1’s tutorial has plots, though the book teaches <strong>ggplot2</strong> in Chapter 2. The AI writes the code, so students need not know <strong>ggplot2</strong> yet.</li>

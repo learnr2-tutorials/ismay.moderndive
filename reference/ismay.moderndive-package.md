@@ -20,10 +20,22 @@ using AI, and submit evidence of each step.
   categorical variables, missing values, identification and measurement
   variables, help files
 
+- **Data Wrangling** (data-wrangling): Chapter 3 — the pipe, filter,
+  summarize, group_by, missing values and na.rm, mutate, arrange, inner
+  and anti joins, select and rename
+
+- **Data Importing and Tidy Data** (tidy-data): Chapter 4 — importing
+  CSV and Excel files, tidy data, converting wide data to tidy format,
+  time-series plots of democracy scores
+
 - **Simple Linear Regression** (simple-linear-regression): Chapter 5 —
   correlation, fitting a regression line, slope and intercept, fitted
   values and residuals, least squares, confounding, a categorical
   explanatory variable and offsets from a baseline
+
+- **Multiple Regression** (multiple-regression): Chapter 6 — dummy
+  variables, interaction and parallel slopes models, fitted values and
+  residuals, partial slopes
 
 ## Running Tutorials
 
